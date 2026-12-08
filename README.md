@@ -1,6 +1,6 @@
-# Zeff's Pizza 🍕
+# Rhea's Pizza 🍕
 
-A mobile-first, one-page Margherita preorder site with the original Zeff's Pizza logo. ₪25 per pizza, manual Bit, PayBox or cash payments, and **20 pizzas maximum per pizza night across all customers**.
+A mobile-first, one-page Margherita preorder site with the original Rhea's Pizza logo. ₪25 per pizza, manual Bit, PayBox or cash payments, and **20 pizzas maximum per pizza night across all customers**.
 
 ## Deploy on Vercel
 

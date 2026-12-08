@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Zeff’s Pizza · Admin</title>
+<link rel="icon" href="/apple-touch-icon.png">
+<title>Rhea’s Pizza · Admin</title>
 <style>
 *{box-sizing:border-box}
 :root{--ink:#1f2f20;--muted:#6b7565;--bg:#f7f1e6;--card:#fffdf8;--line:#e9e1d0;--red:#b4321f;--green:#2f6b3a;--green-soft:#e4efdf;--amber-soft:#fbefd6}
@@ -67,7 +68,7 @@ details[open] summary::after{content:"－"}
 </head>
 <body>
 <main class="wrap">
-  <div class="top"><h1>🍕 Pizza night admin</h1><a href="/" target="_blank">View site ↗</a></div>
+  <div class="top"><h1>🐶 Rhea’s Pizza admin</h1><a href="/" target="_blank">View site ↗</a></div>
   <div id="msg" class="msg" role="status" hidden></div>
 
   <section class="card" id="loginCard">
@@ -166,7 +167,7 @@ function exportCsv(){
   if(!data)return;const cell=v=>{let s=String(v??'');if(/^[\s]*[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
   const cols=['orderId','name','phone','qty','total','status','paymentStatus','paymentMethod','paidAt','createdAt'];
   const csv=[cols.join(','),...Object.values(data.orders||{}).map(o=>cols.map(k=>cell(o[k])).join(','))].join('\r\n');
-  const u=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='zeffs-orders-'+new Date().toISOString().slice(0,10)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
+  const u=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='rheas-orders-'+new Date().toISOString().slice(0,10)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
 }
 $('login').onsubmit=async e=>{e.preventDefault();secret=$('password').value;if(await api('admin-list')){$('password').value='';say('')}else secret=''};
 $('refresh').onclick=async()=>{if(await api('admin-list'))say('Up to date.',true)};
