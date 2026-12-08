@@ -103,56 +103,112 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-app
 .lang button{border:1px solid var(--line);background:#fffdf8;color:var(--muted);border-radius:99px;padding:6px 14px;font:600 14px system-ui,sans-serif;cursor:pointer}
 .lang button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
 [dir=rtl] .brand h1,[dir=rtl] .pizza h2,[dir=rtl] .price,[dir=rtl] .done h2,[dir=rtl] .paytitle,[dir=rtl] .special h2,[dir=rtl] .closed h2{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:0}
+
+.topbar{display:flex;align-items:center;gap:8px;min-height:40px;margin:-6px 0 8px}
+.topbar .lang{margin:0;margin-inline-start:auto}
+.back{border:0;background:#fffdf8;border:1px solid var(--line);border-radius:99px;padding:7px 14px;font:600 15px system-ui,sans-serif;color:var(--ink);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+[dir=rtl] .back .arr{transform:scaleX(-1);display:inline-block}
+.mini{display:flex;align-items:center;gap:8px;font:700 16px Georgia,serif}
+[dir=rtl] .mini{font-family:system-ui,sans-serif}
+.mini img{width:34px;height:34px;border-radius:50%;mix-blend-mode:multiply}
+.screen{animation:fade .18s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.cta.big{min-height:62px;font-size:19px;margin-top:4px}
+.linkcard{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;text-align:start;font:inherit;color:inherit;cursor:pointer}
+.linkcard b{display:block;font-size:16px}.linkcard small{display:block;color:var(--muted);font-size:14px}
+.linkcard.mine{border-color:var(--green);background:var(--green-soft)}
+.go{font-size:26px;color:var(--muted);line-height:1}
+[dir=rtl] .go{transform:scaleX(-1)}
+#homeOpen{margin:0 0 14px}#homeOpen .hint{margin-top:10px}
+.stepnum{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:14px;font-weight:600;margin:0 0 10px}
+.dots{display:flex;gap:5px}.dots i{width:22px;height:5px;border-radius:9px;background:#e2d9c6}.dots i.on{background:var(--green)}
+.bar{position:sticky;bottom:0;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:linear-gradient(to bottom,transparent,var(--bg) 35%)}
+.bar .cta{margin-top:0}
+.sumrow{display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:16px}
+.sumrow span{color:var(--muted)}.sumrow.total{border-top:1px solid var(--line);margin-top:6px;padding-top:12px}.sumrow.total b{font-size:20px}
+#changeOrder{margin:8px 0 0;margin-inline-start:auto;margin-inline-end:0}
+.methods{display:grid;gap:10px;margin-top:14px}
+.method{display:flex;align-items:center;gap:12px;width:100%;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:14px 16px;font:600 17px system-ui,sans-serif;color:var(--ink);cursor:pointer;text-align:start}
+.method:hover{border-color:var(--green)}
+.method .mic{font-size:22px}.method .go{margin-inline-start:auto}
+.payamount{font:800 34px system-ui,sans-serif;margin:2px 0 16px;color:var(--red)}
+.special>p{margin:0 0 4px}
 footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 0}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main class="wrap">
-  <div class="lang" role="group" aria-label="Language / שפה">
-    <button type="button" data-lang="he" lang="he">עברית</button><button type="button" data-lang="en" lang="en">English</button>
+  <div class="topbar">
+    <button type="button" class="back" id="back" hidden><span class="arr" aria-hidden="true">←</span> <span data-t="back"></span></button>
+    <div class="mini" id="mini" hidden><img src="/rhea-logo.webp" alt="" width="34" height="34"><span data-t="brand"></span></div>
+    <div class="lang" role="group" aria-label="Language / שפה"><button type="button" data-lang="he" lang="he">עברית</button><button type="button" data-lang="en" lang="en">English</button></div>
   </div>
-  <header class="brand">
-    <img src="/rhea-logo.webp" data-t-alt="logoAlt" alt="" width="180" height="180">
-    <h1 data-t="brand">Rhea’s Pizza</h1>
-    <p data-t="tagline"></p>
-  </header>
 
-  <section class="card" aria-live="polite">
-    <div class="when"><div class="ic" aria-hidden="true">📅</div><div><strong id="night"></strong><span id="time" class="time"></span><span id="pickup"></span></div></div>
-    <div class="chip off" id="chip"></div>
+  <!-- 1. Home -->
+  <section class="screen" data-screen="home">
+    <header class="brand">
+      <img src="/rhea-logo.webp" data-t-alt="logoAlt" alt="" width="180" height="180">
+      <h1 data-t="brand"></h1>
+      <p data-t="tagline"></p>
+    </header>
+    <div class="card" aria-live="polite">
+      <div class="when"><div class="ic" aria-hidden="true">📅</div><div><strong id="night"></strong><span id="time" class="time"></span><span id="pickup"></span></div></div>
+      <div class="chip off" id="chip"></div>
+    </div>
+    <button class="card linkcard mine" id="myOrder" type="button" hidden><span><b data-t="myOrderTitle"></b><small id="myOrderText"></small></span><span class="go" aria-hidden="true">›</span></button>
+    <div id="homeOpen">
+      <button class="cta big" id="startOrder" type="button" disabled><span data-t="orderCta"></span><span id="eachPrice"></span></button>
+      <p class="hint" data-t="homeHint"></p>
+    </div>
+    <div class="card closed" id="closedCard" hidden>
+      <div class="big" id="closedIcon">🍕</div>
+      <h2 id="closedTitle"></h2>
+      <p id="closedText"></p>
+    </div>
+    <button class="card linkcard" id="toSpecial" type="button"><span><b data-t="spTitle"></b><small data-t="spLinkSub"></small></span><span class="go" aria-hidden="true">›</span></button>
+    <footer data-t="footer"></footer>
   </section>
 
-  <!-- Order form -->
-  <section class="card" id="orderCard">
-    <div class="pizza"><h2 data-t="margherita"></h2><span class="price" id="price">₪25</span></div>
-    <p class="desc" data-t="desc"></p>
-    <p class="allergy" data-t="allergy"></p>
-    <form id="form" novalidate>
-      <div class="row" style="margin-top:20px"><span class="lbl" data-t="howMany"></span>
+  <!-- 2. Amount + time -->
+  <section class="screen" data-screen="qty" hidden>
+    <p class="stepnum"><span data-t="step1"></span><span class="dots"><i class="on"></i><i></i></span></p>
+    <div class="card">
+      <div class="pizza"><h2 data-t="margherita"></h2><span class="price" id="price">₪25</span></div>
+      <p class="desc" data-t="desc"></p>
+      <p class="allergy" data-t="allergy"></p>
+      <div class="row" style="margin-top:18px"><span class="lbl" data-t="howMany"></span>
         <div class="stepper"><button type="button" id="minus" data-t-aria="oneLess">−</button><output id="qty" aria-live="polite">1</output><button type="button" id="plus" data-t-aria="oneMore">+</button></div>
       </div>
-      <div class="field" id="slotField" hidden><span class="lbl" id="slotLbl" data-t="whenLbl"></span>
-        <div class="slots" id="slots" role="group" aria-labelledby="slotLbl"></div>
-        <p class="slotnote" id="slotNote"></p>
-      </div>
-      <div class="field"><label for="name" data-t="yourName"></label><input id="name" autocomplete="name" maxlength="80" data-t-ph="namePh" required></div>
+    </div>
+    <div class="card" id="slotField" hidden>
+      <span class="lbl" id="slotLbl" data-t="whenLbl"></span>
+      <div class="slots" id="slots" role="group" aria-labelledby="slotLbl"></div>
+      <p class="slotnote" id="slotNote"></p>
+    </div>
+    <div class="bar"><button class="cta" id="toDetails" type="button" disabled><span id="nextText"></span><span id="nextTotal"></span></button></div>
+  </section>
+
+  <!-- 3. Details -->
+  <section class="screen" data-screen="details" hidden>
+    <p class="stepnum"><span data-t="step2"></span><span class="dots"><i class="on"></i><i class="on"></i></span></p>
+    <div class="card">
+      <div class="sumrow"><span data-t="sumPizzas"></span><b id="sumQty"></b></div>
+      <div class="sumrow" id="sumSlotRow"><span data-t="sumTime"></span><b id="sumSlot" dir="ltr"></b></div>
+      <div class="sumrow total"><span data-t="sumTotal"></span><b id="sumTotal"></b></div>
+      <button class="again" id="changeOrder" type="button" data-t="change"></button>
+    </div>
+    <form class="card" id="form" novalidate>
+      <div class="field" style="margin-top:0"><label for="name" data-t="yourName"></label><input id="name" autocomplete="name" maxlength="80" data-t-ph="namePh" required></div>
       <div class="field"><label for="phone" data-t="phoneLbl"></label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="050-123-4567" dir="ltr" required></div>
       <div id="error" class="alert" role="alert" hidden></div>
-      <button class="cta" id="submit" type="submit" disabled><span id="ctaText"></span><span id="ctaTotal">₪25</span></button>
+      <button class="cta" id="submit" type="submit"><span id="ctaText"></span><span id="ctaTotal"></span></button>
       <p class="hint" data-t="payLater"></p>
     </form>
   </section>
 
-  <!-- Closed / sold out -->
-  <section class="card closed" id="closedCard" hidden>
-    <div class="big" id="closedIcon">🍕</div>
-    <h2 id="closedTitle"></h2>
-    <p id="closedText"></p>
-  </section>
-
-  <!-- Confirmation + payment -->
-  <section id="doneCard" hidden>
+  <!-- 4. Booked -->
+  <section class="screen" data-screen="done" hidden>
     <div class="card done">
       <div class="check" aria-hidden="true">✓</div>
       <h2 id="doneTitle"></h2>
@@ -161,24 +217,29 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 0}
       <div class="summary"><div><b data-t="order"></b><span id="doneRef"></span></div><div style="text-align:end"><b data-t="toPay"></b><span id="doneAmount"></span></div></div>
     </div>
     <div class="card">
-      <h3 class="paytitle" data-t="howPay"></h3>
-      <p class="desc" style="margin:0" data-t="pickEasiest"></p>
-      <div class="tabs" role="tablist" id="tabs"></div>
-      <div id="payBody"></div>
+      <h3 class="paytitle" data-t="payHow"></h3>
+      <div class="methods" id="methods"></div>
       <p class="note" data-t="payNote"></p>
     </div>
     <button class="again" id="again" type="button" data-t="again"></button>
   </section>
 
-  <!-- Special order -->
-  <section class="card special" id="specialCard">
-    <div id="spIntro">
-      <h2 data-t="spTitle"></h2>
-      <p data-t="spText"></p>
-      <button class="ghostbtn" id="spOpen" type="button" data-t="spOpen"></button>
+  <!-- 5. Pay -->
+  <section class="screen" data-screen="pay" hidden>
+    <div class="card">
+      <h3 class="paytitle" id="payTitle"></h3>
+      <p class="payamount" id="payAmount"></p>
+      <div id="payBody"></div>
     </div>
-    <form id="spForm" novalidate hidden>
+    <p class="note" data-t="payNote"></p>
+    <button class="ghostbtn" id="payDone" type="button" data-t="backToOrder"></button>
+  </section>
+
+  <!-- Special request -->
+  <section class="screen" data-screen="special" hidden>
+    <form class="card special" id="spForm" novalidate>
       <h2 data-t="spFormTitle"></h2>
+      <p data-t="spText"></p>
       <div class="two">
         <div class="field"><label for="spDate" data-t="date"></label><input id="spDate" type="date" required></div>
         <div class="field"><label for="spTime" data-t="time"></label><select id="spTime"></select></div>
@@ -190,16 +251,17 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 0}
       <button class="cta center" id="spSubmit" type="submit" data-t="spSubmit"></button>
       <p class="hint" data-t="spHint"></p>
     </form>
-    <div id="spDone" class="done" hidden>
+  </section>
+  <section class="screen" data-screen="spdone" hidden>
+    <div class="card done">
       <div class="check" aria-hidden="true">✓</div>
       <h2 data-t="spDoneTitle"></h2>
       <p id="spDoneText"></p>
       <a class="wa" id="spWa" target="_blank" rel="noopener noreferrer" hidden data-t="spWa"></a>
-      <button class="again" id="spAgain" type="button" data-t="spAgain"></button>
     </div>
+    <button class="again" id="spAgain" type="button" data-t="spAgain"></button>
+    <button class="ghostbtn" id="spHome" type="button" data-t="toHome"></button>
   </section>
-
-  <footer data-t="footer"></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
@@ -231,6 +293,10 @@ en:{
   spDoneTitle:'Request sent!',spDoneText:(q,d,t)=>q+' · '+d+' at '+t+'. We’ll get back to you on WhatsApp soon.',spWa:'💬 Also send it on WhatsApp',spAgain:'Send another request',
   pickDate:'Please pick a date.',qtyRange:'How many pizzas? (1 to 200)',spSendFail:'We couldn’t send your request. Check your connection and try again.',
   waText:(id,q,d,t,n,p)=>'Hi! Special pizza request ('+id+')\n'+q+' · '+d+' at '+t+'\n— '+n+', '+p,
+  back:'Back',orderCta:'Order pizza',each:p=>p+' each',homeHint:'Pick how many and when. No payment until you’ve reserved.',spLinkSub:'Parties, big batches, other days',
+  myOrderTitle:'Your order',viewOrder:'pay & details',step1:'Step 1 of 2 · How many and when',step2:'Step 2 of 2 · Your details',next:'Next',pickTimeFirst:'Pick a time to continue',
+  sumPizzas:'Pizzas',sumTime:'Oven time',sumTotal:'Total',change:'Change',payHow:'How would you like to pay?',payBit:'Pay with Bit',payPayBox:'Pay with PayBox',payBank:'Bank transfer',
+  backToOrder:'Back to my order',toHome:'Back to home',
   footer:'Made in small batches, with love (and a very good girl) 🐶🍕'
 },
 he:{
@@ -259,6 +325,10 @@ he:{
   spDoneTitle:'הבקשה נשלחה!',spDoneText:(q,d,t)=>q+' · '+d+' בשעה '+t+'. נחזור אליכם בוואטסאפ בקרוב.',spWa:'💬 לשלוח גם בוואטסאפ',spAgain:'שליחת בקשה נוספת',
   pickDate:'בחרו תאריך.',qtyRange:'כמה פיצות? (1 עד 200)',spSendFail:'לא הצלחנו לשלוח את הבקשה. בדקו את החיבור ונסו שוב.',
   waText:(id,q,d,t,n,p)=>'היי! בקשה מיוחדת לפיצה ('+id+')\n'+q+' · '+d+' בשעה '+t+'\n— '+n+', '+p,
+  back:'חזרה',orderCta:'להזמנת פיצה',each:p=>p+' לפיצה',homeHint:'בוחרים כמות ושעה. משלמים רק אחרי ההזמנה.',spLinkSub:'מסיבות, כמויות גדולות, ימים אחרים',
+  myOrderTitle:'ההזמנה שלך',viewOrder:'תשלום ופרטים',step1:'שלב 1 מתוך 2 · כמה ומתי',step2:'שלב 2 מתוך 2 · הפרטים שלך',next:'המשך',pickTimeFirst:'בחרו שעה כדי להמשיך',
+  sumPizzas:'פיצות',sumTime:'שעת הכנה',sumTotal:'סה״כ',change:'שינוי',payHow:'איך תרצו לשלם?',payBit:'תשלום בביט',payPayBox:'תשלום בפייבוקס',payBank:'העברה בנקאית',
+  backToOrder:'חזרה להזמנה שלי',toHome:'חזרה לדף הבית',
   footer:'נאפה בכמויות קטנות, באהבה (ובפיקוח של כלבה טובה במיוחד) 🐶🍕'
 }};
 const SERVER_HE={
@@ -293,10 +363,24 @@ const nightParts=()=>{const p=(state.night||'').split(' · ');return state.night
 const nightText=()=>{const [d,h]=nightParts();return h?d+' · '+LTR(h):d};
 const fmtDate=iso=>new Date(iso+'T12:00').toLocaleDateString(lang==='he'?'he-IL':'en-GB',{weekday:'long',day:'numeric',month:'long'});
 
-let state={remaining:0,capacity:20,price:25,open:false,batch:''},qty=1,slot=null,busy=false,done=false,pending=null,loaded=false,lastDone=null,errKey=null,errMsg='',lastSp=null;
+let state={remaining:0,capacity:20,price:25,open:false,batch:''},qty=1,slot=null,busy=false,done=false,pending=null,loaded=false,lastDone=null,errKey=null,errMsg='',lastSp=null,screen='home',payMethod=null,spBusy=false;
 const ils=n=>'₪'+n;
 const fmtPhone=p=>/^05\d{8}$/.test(p)?p.slice(0,3)+'-'+p.slice(3,6)+'-'+p.slice(6):p;
 async function call(payload){const r=await fetch('/api/orders',{method:payload?'POST':'GET',cache:'no-store',headers:payload?{'Content-Type':'application/json'}:{},body:payload?JSON.stringify(payload):undefined});if(!r.ok)throw Error('Server unavailable');return r.json()}
+
+// ---------- Screens ----------
+const FLOW=['qty','details'];
+function go(name,mode){ // mode: 'push' (default) | 'replace' | 'none'
+  if(done&&FLOW.includes(name))name='done';
+  screen=name;
+  for(const s of document.querySelectorAll('.screen'))s.hidden=s.dataset.screen!==name;
+  $('back').hidden=name==='home';$('mini').hidden=name==='home';
+  if(mode!=='none'){const st={s:name},url=name==='home'?location.pathname:'#'+name;if(mode==='replace')history.replaceState(st,'',url);else history.pushState(st,'',url)}
+  render();if(name==='pay')renderPay();
+  window.scrollTo(0,0);
+}
+window.addEventListener('popstate',e=>go((e.state&&e.state.s)||'home','none'));
+$('back').onclick=()=>{if(history.state&&history.state.s&&history.state.s!=='home'&&history.length>1)history.back();else go('home','replace')};
 
 function applyLang(){
   document.documentElement.lang=lang;document.documentElement.dir=lang==='he'?'rtl':'ltr';document.title=t('title');
@@ -306,15 +390,18 @@ function applyLang(){
   for(const el of document.querySelectorAll('[data-t-alt]'))el.alt=t(el.dataset.tAlt);
   for(const b of document.querySelectorAll('.lang button'))b.setAttribute('aria-pressed',String(b.dataset.lang===lang));
   showError(errKey,errMsg);
-  render();
   if(done&&lastDone)showDone(lastDone,true);
+  render();if(screen==='pay')renderPay();
   if(lastSp)spDoneText();
   if(!spBusy)$('spSubmit').textContent=t('spSubmit');
 }
 for(const b of document.querySelectorAll('.lang button'))b.onclick=()=>{lang=b.dataset.lang;try{localStorage.setItem('rhea-lang',lang)}catch{}applyLang()};
 
+// ---------- Ordering ----------
 const hasSlots=()=>Array.isArray(state.slots)&&state.slots.length>0;
 const maxPerOrder=()=>hasSlots()?Math.max(0,...state.slots.map(x=>x.left)):state.remaining;
+const curQty=()=>pending?pending.qty:qty;
+const curSlot=()=>hasSlots()?state.slots.find(x=>x.time===(pending?pending.slot:slot)):null;
 function renderSlots(q){
   const field=$('slotField'),box=$('slots');
   field.hidden=!hasSlots();if(field.hidden){slot=null;return}
@@ -328,44 +415,82 @@ function renderSlots(q){
     const tm=document.createElement('b');tm.textContent=x.time;
     const sm=document.createElement('small');sm.textContent=x.left===0?t('full'):fits?t('available'):t('tooMany');
     b.append(tm,sm);b.setAttribute('aria-label',x.time+', '+sm.textContent);
-    b.onclick=()=>{slot=x.time;showError(null);render()};
+    b.onclick=()=>{slot=x.time;render()};
     box.append(b);
   }
-  const cur=state.slots.find(x=>x.time===(pending?pending.slot:slot));
-  const note=$('slotNote');note.replaceChildren();
+  const cur=curSlot(),note=$('slotNote');note.replaceChildren();
   if(cur){const st=document.createElement('strong');st.textContent=t('startText',cur.time,cur.until);note.append(st)}
   else note.textContent=state.slots.some(x=>x.left>0&&x.left<q)?t('slotPickFit',q):t('slotPick');
 }
 function render(){
-  const left=state.remaining,maxQ=maxPerOrder(),open=state.open&&left>0&&maxQ>0;
+  const left=state.remaining,maxQ=maxPerOrder(),open=state.open&&left>0&&maxQ>0,soldOut=left===0||maxQ===0;
+  // home
   if(loaded){const [d,h]=nightParts();$('night').textContent=d;$('time').textContent=h?LTR(h):''}else{$('night').textContent=t('loading');$('time').textContent=''}
   $('pickup').textContent=lang==='he'&&PICKUP_HE[state.pickup]?PICKUP_HE[state.pickup]:(state.pickup||'');
-  const chip=$('chip');
-  const soldOut=left===0||maxQ===0;
-  chip.className='chip'+(!loaded||!state.open||soldOut?' off':'');
+  const chip=$('chip');chip.className='chip'+(!loaded||!state.open||soldOut?' off':'');
   chip.textContent=!loaded?t('checking'):!state.open?t('ordersClosed'):soldOut?t('soldOutChip'):t('taking');
-  if(done){$('orderCard').hidden=true;$('closedCard').hidden=true;$('doneCard').hidden=false;return}
-  const showForm=open||!!pending||!loaded;
-  $('orderCard').hidden=!showForm;$('closedCard').hidden=showForm;
-  if(!showForm){
+  const showOrder=!loaded||open||!!pending;
+  $('homeOpen').hidden=!showOrder;$('closedCard').hidden=showOrder;
+  $('startOrder').disabled=!loaded||(!open&&!pending);$('eachPrice').textContent=t('each',ils(state.price));
+  if(!showOrder){
     const sold=state.open&&soldOut;
     $('closedIcon').textContent=sold?'🔥':'🍕';
     $('closedTitle').textContent=sold?t('soldTitle'):t('closedTitle');
     $('closedText').textContent=sold?t('soldText'):t('closedText');
   }
+  $('myOrder').hidden=!(done&&lastDone);
+  if(done&&lastDone)$('myOrderText').textContent=lastDone.orderId+' · '+t('pizzas',lastDone.qty)+(lastDone.slot?' · '+LTR(lastDone.slot):'')+' · '+t('viewOrder');
+  // if ordering closed while mid-flow, send them home
+  if(loaded&&!open&&!pending&&!busy&&FLOW.includes(screen)){go('home','replace');return}
+  // qty
   if(!pending)qty=Math.min(Math.max(qty,1),Math.max(maxQ,1));
-  const q=pending?pending.qty:qty;
+  const q=curQty();
   $('qty').textContent=q;$('price').textContent=ils(state.price);
   $('minus').disabled=busy||!!pending||q<=1;$('plus').disabled=busy||!!pending||q>=maxQ;
   renderSlots(q);
+  const needSlot=hasSlots()&&!curSlot();
+  $('toDetails').disabled=needSlot||!open;
+  $('nextText').textContent=needSlot?t('pickTimeFirst'):t('next');$('nextTotal').textContent=needSlot?'':ils(q*state.price);
+  // details
+  const cs=curSlot();
+  $('sumQty').textContent=t('pizzas',q);$('sumSlotRow').hidden=!cs;$('sumSlot').textContent=cs?cs.time+'–'+cs.until:'';
+  $('sumTotal').textContent=ils(q*state.price);$('changeOrder').hidden=!!pending||busy;
   $('name').disabled=$('phone').disabled=busy||!!pending;
-  $('submit').disabled=busy||(!pending&&(!open||(hasSlots()&&!slot)));
+  $('submit').disabled=busy||(!pending&&(!open||needSlot));
   $('ctaText').textContent=busy?t('reserving'):pending?t('tryAgain'):t('reserve',q);
   $('ctaTotal').textContent=ils(q*state.price);
 }
-// key = translation key, or null with msg = raw (server) message
 function showError(key,msg){errKey=key||null;errMsg=key?'':(msg||'');const s=errKey?t(errKey):srv(errMsg);$('error').hidden=!s;$('error').textContent=s||''}
 
+$('startOrder').onclick=()=>go(pending?'details':'qty');
+$('myOrder').onclick=()=>go('done');
+$('toSpecial').onclick=()=>{if(!$('spName').value)$('spName').value=$('name').value;if(!$('spPhone').value)$('spPhone').value=$('phone').value;go('special')};
+$('minus').onclick=()=>{qty--;render()};$('plus').onclick=()=>{qty++;render()};
+$('toDetails').onclick=()=>{showError(null);go('details');if(!$('name').value)setTimeout(()=>$('name').focus(),50)};
+$('changeOrder').onclick=()=>{showError(null);if(history.state&&history.state.s==='details')history.back();else go('qty')};
+$('form').onsubmit=async e=>{
+  e.preventDefault();if(busy||done)return;showError(null);
+  if(!pending){
+    if(!state.open||qty>state.remaining)return;
+    if(hasSlots()&&!slot){go('qty');return}
+    const name=$('name').value.trim(),phone=$('phone').value.trim();
+    if(!name){showError('addName');$('name').focus();return}
+    if(phone.replace(/\D/g,'').length<9){showError('addPhone');$('phone').focus();return}
+    pending={name,phone,qty,slot:hasSlots()?slot:undefined,batch:state.batch,requestId:crypto.randomUUID()};
+    try{sessionStorage.setItem('zeffs-pending',JSON.stringify(pending))}catch{}
+  }
+  busy=true;render();
+  try{
+    const res=await call(pending);
+    if(res.status)state=res.status;
+    const n=pending.name;pending=null;try{sessionStorage.removeItem('zeffs-pending')}catch{}
+    if(res.ok){slot=null;showDone({...res,name:n});busy=false;go('done','replace');return}
+    if(res.message)showError(null,res.message);else showError('generic');
+  }catch{showError('noConfirm')}
+  finally{busy=false;render()}
+};
+
+// ---------- Booked + payment ----------
 async function copy(btn,value){
   try{await navigator.clipboard.writeText(value)}catch{const x=document.createElement('textarea');x.value=value;document.body.append(x);x.select();try{document.execCommand('copy')}catch{}x.remove()}
   const label=btn.textContent;btn.textContent=t('copied');btn.classList.add('ok');setTimeout(()=>{btn.textContent=label;btn.classList.remove('ok')},1600);
@@ -378,69 +503,54 @@ function copyRow(label,value,shown){
 }
 function stepsList(items){const ol=document.createElement('ol');ol.className='steps';for(const x of items){const li=document.createElement('li');li.textContent=x;ol.append(li)}return ol}
 function appLink(href,text,color){const a=document.createElement('a');a.className='applink';a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=text;a.style.background=color;return a}
-
+const METHOD_ICON={Bit:'💙',PayBox:'💳',Bank:'🏦'};
+function availableMethods(){const p=(lastDone&&lastDone.payment)||{},m=[];if(p.phone||p.bitUrl)m.push('Bit');if(p.phone||p.payboxUrl)m.push('PayBox');if(p.bank)m.push('Bank');return m}
 function showDone(res,relang){
   done=true;lastDone=res;
-  const p=res.payment||{},amount=res.total,ref=res.orderId,first=(res.name||$('name').value||'').trim().split(/\s+/)[0];
+  const first=(res.name||'').trim().split(/\s+/)[0];
   $('doneTitle').textContent=t('booked',first);
   $('doneWhen').textContent=t('pizzas',res.qty)+' · '+nightText();
   const ds=$('doneStart');ds.hidden=!res.slot;if(res.slot)ds.textContent='🔥 '+t('startText',res.slot,res.slotUntil||'');
-  $('doneRef').textContent=ref;$('doneAmount').textContent=ils(amount);
-  const methods=[];
-  if(p.phone||p.bitUrl)methods.push(['Bit',()=>appPane(t('Bit'),p.bitUrl,'#163c68')]);
-  if(p.phone||p.payboxUrl)methods.push(['PayBox',()=>appPane(t('PayBox'),p.payboxUrl,'#145cc5')]);
-  if(p.bank)methods.push(['Bank',bankPane]);
-  function appPane(name,url,color){
-    const f=document.createDocumentFragment();
-    f.append(stepsList(url?t('appStepsUrl',name,ils(amount),ref):t('appSteps',name,ils(amount),ref)));
-    if(p.phone)f.append(copyRow(t('phoneNumber'),p.phone,fmtPhone(p.phone)));
-    f.append(copyRow(t('amount'),amount,ils(amount)),copyRow(t('note'),ref));
-    if(url)f.append(appLink(url,t('open',name),color));
-    return f;
+  $('doneRef').textContent=res.orderId;$('doneAmount').textContent=ils(res.total);
+  const box=$('methods');box.replaceChildren();
+  for(const m of availableMethods()){
+    const b=document.createElement('button');b.type='button';b.className='method';
+    const ic=document.createElement('span');ic.className='mic';ic.textContent=METHOD_ICON[m];ic.setAttribute('aria-hidden','true');
+    const tx=document.createElement('span');tx.textContent=t('pay'+m);
+    const ar=document.createElement('span');ar.className='go';ar.textContent='›';ar.setAttribute('aria-hidden','true');
+    b.append(ic,tx,ar);b.onclick=()=>{payMethod=m;go('pay')};box.append(b);
   }
-  function bankPane(){
-    const b=p.bank,f=document.createDocumentFragment();
+  if(!relang){try{sessionStorage.setItem('zeffs-done',JSON.stringify({...res,name:first,batch:res.batch||state.batch}))}catch{}}
+}
+function renderPay(){
+  if(!lastDone){go('home','replace');return}
+  const m=payMethod&&availableMethods().includes(payMethod)?payMethod:availableMethods()[0];if(!m)return;
+  const p=lastDone.payment||{},amount=lastDone.total,ref=lastDone.orderId;
+  $('payTitle').textContent=METHOD_ICON[m]+' '+t('pay'+m);$('payAmount').textContent=ils(amount);
+  const f=document.createDocumentFragment();
+  if(m==='Bank'){
+    const b=p.bank;
     f.append(stepsList(t('bankSteps')));
     for(const [k,v] of [['holder',b.holder],['bank',b.name],['bankCode',b.code],['branch',b.branch],['account',b.account],['amount',amount],['reference',ref]])if(v)f.append(copyRow(t(k),v,k==='amount'?ils(v):v));
     const all=document.createElement('button');all.type='button';all.className='copy';all.style.width='100%';all.style.padding='12px';all.textContent=t('copyAll');
     all.onclick=()=>copy(all,[t('holder')+': '+b.holder,t('bank')+': '+b.name,t('bankCode')+': '+b.code,t('branch')+': '+b.branch,t('account')+': '+b.account,t('amount')+': '+ils(amount),t('reference')+': '+ref].join('\n'));
-    f.append(all);return f;
+    f.append(all);
+  }else{
+    const name=t(m),url=m==='Bit'?p.bitUrl:p.payboxUrl,color=m==='Bit'?'#163c68':'#145cc5';
+    f.append(stepsList(url?t('appStepsUrl',name,ils(amount),ref):t('appSteps',name,ils(amount),ref)));
+    if(!url&&p.phone)f.append(copyRow(t('phoneNumber'),p.phone,fmtPhone(p.phone)));
+    f.append(copyRow(t('amount'),amount,ils(amount)),copyRow(t('note'),ref));
+    if(url)f.append(appLink(url,t('open',name),color));
   }
-  const tabs=$('tabs'),prev=[...tabs.children].findIndex(x=>x.getAttribute('aria-selected')==='true');
-  tabs.replaceChildren();tabs.style.gridTemplateColumns='repeat('+methods.length+',1fr)';
-  methods.forEach(([key,build],i)=>{const b=document.createElement('button');b.type='button';b.role='tab';b.textContent=t(key);b.onclick=()=>{for(const x of tabs.children)x.setAttribute('aria-selected','false');b.setAttribute('aria-selected','true');$('payBody').replaceChildren(build())};tabs.append(b)});
-  const pick=relang&&prev>=0&&prev<methods.length?prev:0;if(tabs.children[pick])tabs.children[pick].click();
-  render();
-  if(!relang){window.scrollTo({top:0,behavior:'smooth'});try{sessionStorage.setItem('zeffs-done',JSON.stringify({...res,name:first,batch:res.batch||state.batch}))}catch{}}
+  $('payBody').replaceChildren(f);
 }
-
-$('minus').onclick=()=>{qty--;render()};$('plus').onclick=()=>{qty++;render()};
-$('form').onsubmit=async e=>{
-  e.preventDefault();if(busy||done)return;showError(null);
-  if(!pending){
-    if(!state.open||qty>state.remaining)return;
-    if(hasSlots()&&!slot){showError('pickTime');return}
-    const name=$('name').value.trim(),phone=$('phone').value.trim();
-    if(!name){showError('addName');$('name').focus();return}
-    if(phone.replace(/\D/g,'').length<9){showError('addPhone');$('phone').focus();return}
-    pending={name,phone,qty,slot:hasSlots()?slot:undefined,batch:state.batch,requestId:crypto.randomUUID()};
-    try{sessionStorage.setItem('zeffs-pending',JSON.stringify(pending))}catch{}
-  }
-  busy=true;render();
-  try{
-    const res=await call(pending);
-    if(res.status)state=res.status;
-    const n=pending.name;pending=null;try{sessionStorage.removeItem('zeffs-pending')}catch{}
-    if(res.ok){slot=null;showDone({...res,name:n})}else if(res.message)showError(null,res.message);else showError('generic');
-  }catch{showError('noConfirm')}
-  finally{busy=false;render()}
-};
-$('again').onclick=()=>{done=false;lastDone=null;try{sessionStorage.removeItem('zeffs-done')}catch{}$('doneCard').hidden=true;qty=1;slot=null;refresh()};
+$('payDone').onclick=()=>{if(history.state&&history.state.s==='pay')history.back();else go('done','replace')};
+$('again').onclick=()=>{done=false;lastDone=null;try{sessionStorage.removeItem('zeffs-done')}catch{}qty=1;slot=null;refresh();go('qty')};
 
 async function refresh(){if(busy)return;try{state=await call();loaded=true;if(errKey==='loadFail')showError(null);render()}catch{if(!done)showError('loadFail')}}
 
-// Special requests
-let spPending=null,spBusy=false;
+// ---------- Special requests ----------
+let spPending=null;
 function spDoneText(){
   const v=lastSp.v,nice=fmtDate(v.date);
   $('spDoneText').textContent=t('spDoneText',t('pizzas',v.qty),nice,v.time);
@@ -454,7 +564,6 @@ function spDoneText(){
   let spErrKey=null,spErrMsg='';
   const spErr=(key,msg)=>{spErrKey=key;spErrMsg=msg||'';const s=key?t(key):srv(spErrMsg);$('spError').hidden=!s;$('spError').textContent=s||''};
   for(const b of document.querySelectorAll('.lang button'))b.addEventListener('click',()=>spErr(spErrKey,spErrMsg));
-  $('spOpen').onclick=()=>{$('spIntro').hidden=true;$('spForm').hidden=false;if(!$('spName').value)$('spName').value=$('name').value;if(!$('spPhone').value)$('spPhone').value=$('phone').value;$('spDate').focus()};
   $('spForm').onsubmit=async e=>{
     e.preventDefault();if(spBusy)return;spErr(null);
     const v={type:'special',date:$('spDate').value,time:$('spTime').value,qty:parseInt($('spQty').value,10),name:$('spName').value.trim(),phone:$('spPhone').value.trim()};
@@ -468,18 +577,23 @@ function spDoneText(){
     try{
       const r=await call(spPending);
       if(!r.ok){if(r.message)spErr(null,r.message);else spErr('generic');return}
-      lastSp={v,id:r.id,ownerPhone:r.ownerPhone};spDoneText();
-      spPending=null;$('spForm').hidden=true;$('spDone').hidden=false;$('specialCard').scrollIntoView({block:'start',behavior:'smooth'});
+      lastSp={v,id:r.id,ownerPhone:r.ownerPhone};spDoneText();spPending=null;go('spdone','replace');
     }catch{spErr('spSendFail')}
     finally{spBusy=false;$('spSubmit').disabled=false;$('spSubmit').textContent=t('spSubmit')}
   };
-  $('spAgain').onclick=()=>{$('spDone').hidden=true;$('spForm').hidden=false;lastSp=null};
+  $('spAgain').onclick=()=>{lastSp=null;go('special','replace')};
+  $('spHome').onclick=()=>go('home');
 })();
 
+// ---------- Start ----------
 try{pending=JSON.parse(sessionStorage.getItem('zeffs-pending')||'null');if(pending){$('name').value=pending.name;$('phone').value=pending.phone;showError('lastPending')}}catch{}
 applyLang();
-refresh().then(()=>{try{const d=JSON.parse(sessionStorage.getItem('zeffs-done')||'null');if(d&&d.batch===state.batch&&!pending)showDone(d)}catch{}});
-setInterval(()=>{if(!done)refresh()},15000);
+go('home','replace');
+refresh().then(()=>{
+  try{const d=JSON.parse(sessionStorage.getItem('zeffs-done')||'null');if(d&&d.batch===state.batch&&!pending){showDone(d);go('done','replace');return}}catch{}
+  if(pending)go('details','replace');
+});
+setInterval(()=>{if(!busy)refresh()},15000);
 </script>
 </body>
 </html>
