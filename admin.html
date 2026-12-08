@@ -1,19 +1,200 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Zeff’s Pizza — Admin</title><style>
-*{box-sizing:border-box}body{background:#f6f0e3;color:#233825;font:16px/1.5 system-ui,sans-serif;margin:0}main{max-width:760px;margin:auto;padding:22px}section{background:#fffaf0;border:1px solid #e6deca;border-radius:18px;padding:20px;margin:14px 0}h1,h2{font-family:Georgia,serif}h1{margin:10px 0}h2{margin:0 0 12px}input,button,select{font:inherit;padding:11px;border-radius:9px;border:1px solid #c7c6b9}input,select{width:100%;margin:5px 0 12px;background:white;color:inherit}.row{display:flex;gap:10px}.row>div{flex:1}.check{display:flex;gap:8px;align-items:center;margin:0 0 12px}.check input{width:auto;margin:0}.preview{background:#f6f0e3;border-radius:9px;padding:10px 12px;margin:0 0 12px}button{background:#365437;color:white;cursor:pointer;margin:4px 4px 4px 0}button:disabled{opacity:.45;cursor:default}.danger{background:#a93122}.item{border-top:1px solid #e6deca;padding:12px 0;overflow-wrap:anywhere}.muted{color:#63705d}#msg{white-space:pre-line;color:#a93122}a{color:#365437}[hidden]{display:none!important}
-</style></head><body><main><a href="/">← Order page</a><h1>Zeff’s Pizza · Admin</h1><p class="muted">Private pizza-night management</p><section><form id="login"><label for="password">Admin password</label><input id="password" type="password" autocomplete="current-password" required><button>Sign in</button></form><p id="msg" role="status"></p></section><div id="dashboard" hidden><section><h2 id="night">Pizza night</h2><p id="stats"></p><button id="open">Open orders</button><button class="danger" id="close">Close orders</button><button id="refresh">Refresh</button><button id="logout">Sign out</button></section><section><h2>Orders</h2><p>Verify actual transfers in Bit, PayBox or your bank account before marking paid. Download your orders before starting a new night. Paid cancellations require separate refund handling.</p><button id="export">Download CSV</button><div id="orders"></div></section><section><h2>New pizza night</h2><p class="muted">Close the current night and download its orders first. Starting a new night permanently deletes the previous night's order records from this app.</p><form id="new"><label for="day">Date</label><input id="day" type="date" required><div class="row"><div><label for="from">Pickup from</label><select id="from" required></select></div><div><label for="until">Until</label><select id="until" required></select></div></div><label for="pickupChoice">Public pickup note (avoid private details)</label><select id="pickupChoice"><option>Pickup details confirmed after ordering.</option><option>Pickup address sent on WhatsApp after you order.</option><option>Pickup from our garden. We'll message you when your pizza is ready.</option><option value="custom">Write my own…</option></select><input id="pickup" maxlength="240" placeholder="Your pickup note" hidden><label class="check"><input id="openNow" type="checkbox" checked> Open orders right away</label><p class="preview"><span class="muted">Customers will see:</span><br><strong id="preview"></strong><br><span id="previewPickup"></span></p><button class="danger" id="create">Create new night</button></form></section></div></main><script>
-const $=id=>document.getElementById(id);let secret='',data=null,busy=false;
-async function api(action,extra={}){if(busy)return;busy=true;try{const r=await fetch('/api/orders',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+secret},body:JSON.stringify({action,...extra})});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.message||'Request failed');data=j;render();$('msg').textContent='';return true}catch(e){$('msg').textContent=e.message;$('msg').scrollIntoView({block:'center'});return false}finally{busy=false}}
-function render(){if(!data)return;const s=data.status;$('dashboard').hidden=false;$('login').hidden=true;$('night').textContent=s.night;$('stats').textContent=(s.open?'OPEN':'CLOSED')+' · '+(20-s.remaining)+' reserved · '+s.remaining+' available · ₪'+((20-s.remaining)*25)+' booked';$('open').disabled=s.open||!s.batch;$('close').disabled=!s.open;$('orders').replaceChildren();const orders=Object.values(data.orders||{}).sort((a,b)=>a.createdAt.localeCompare(b.createdAt));$('stats').textContent+=' · ₪'+orders.filter(o=>o.status==='CONFIRMED'&&o.paymentStatus==='PAID').reduce((a,o)=>a+o.total,0)+' received';if(!orders.length)$('orders').textContent='No orders yet.';for(const o of orders){const d=document.createElement('div');d.className='item';const t=document.createElement('strong');t.textContent=o.name+' · '+o.qty+' pizza(s) · ₪'+o.total;const p=document.createElement('div');p.textContent=o.orderId+' · '+o.phone+' · '+o.status+' · '+(o.paymentStatus==='PAID'?'PAID via '+o.paymentMethod:'UNPAID');d.append(t,p);if(o.status==='CONFIRMED'&&o.paymentStatus!=='PAID'){
- const buttons=document.createElement('div');for(const method of ['BIT','PAYBOX','BANK','CASH']){const pay=document.createElement('button');pay.textContent='Mark paid: '+(method==='PAYBOX'?'PayBox':method==='BIT'?'Bit':method==='BANK'?'bank transfer':'cash');pay.onclick=()=>{if(confirm('Have you actually received ₪'+o.total+' for order '+o.orderId+' via '+method+'?'))api('mark-paid',{orderId:o.orderId,batch:s.batch,method,confirm:true})};buttons.append(pay)}d.append(buttons);
- const b=document.createElement('button');b.className='danger';b.textContent='Cancel order';b.onclick=()=>{if(confirm('Cancel '+o.orderId+' and restore its pizzas? Check Bit, PayBox and your bank first for any late or unmatched payment.'))api('cancel',{orderId:o.orderId,batch:s.batch})};d.append(b)}$('orders').append(d)}}
-$('login').onsubmit=async e=>{e.preventDefault();secret=$('password').value;if(await api('admin-list'))$('password').value='';else secret=''};
-$('refresh').onclick=()=>api('admin-list');$('open').onclick=()=>api('set-open',{open:true});$('close').onclick=()=>api('set-open',{open:false});$('logout').onclick=()=>{secret='';data=null;$('orders').replaceChildren();$('dashboard').hidden=true;$('login').hidden=false};
-const times=[];for(let m=11*60;m<=23*60;m+=15)times.push(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));for(const t of times){$('from').add(new Option(t,t));$('until').add(new Option(t,t))}$('from').value='18:00';$('until').value='20:00';
-const nextThu=()=>{const d=new Date();d.setDate(d.getDate()+((4-d.getDay()+7)%7||7));return d.toLocaleDateString('en-CA')};$('day').value=nextThu();$('day').min=new Date().toLocaleDateString('en-CA');
-const nightText=()=>{if(!$('day').value)return '';const d=new Date($('day').value+'T12:00');return d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})+' · '+$('from').value+'–'+$('until').value};
-const pickupText=()=>$('pickupChoice').value==='custom'?$('pickup').value.trim():$('pickupChoice').value;
-const preview=()=>{const c=$('pickupChoice').value==='custom';$('pickup').hidden=!c;$('pickup').required=c;$('preview').textContent=nightText()||'Pick a date';$('previewPickup').textContent=pickupText();$('create').textContent=$('openNow').checked?'Create night and open orders':'Create new night (closed)'};
-for(const id of ['day','from','until','pickupChoice','pickup','openNow'])$(id).addEventListener('input',preview);preview();
-$('new').onsubmit=async e=>{e.preventDefault();if($('until').value<=$('from').value){$('msg').textContent='The end time must be after the start time.';$('msg').scrollIntoView({block:'center'});return}if(!confirm('Start "'+nightText()+'"?\n\nHave you downloaded the previous orders? They will be permanently removed.'))return;if(await api('new-batch',{night:nightText(),pickup:pickupText(),confirm:true})&&$('openNow').checked)await api('set-open',{open:true})};
-$('export').onclick=()=>{if(!data)return;const cell=v=>{let s=String(v??'');if(/^[\s]*[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};const cols=['orderId','name','phone','qty','total','status','paymentStatus','paymentMethod','paidAt','createdAt'];const csv=[cols.join(','),...Object.values(data.orders||{}).map(o=>cols.map(k=>cell(o[k])).join(','))].join('\r\n');const u=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='zeffs-orders.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Zeff’s Pizza · Admin</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1f2f20;--muted:#6b7565;--bg:#f7f1e6;--card:#fffdf8;--line:#e9e1d0;--red:#b4321f;--green:#2f6b3a;--green-soft:#e4efdf;--amber-soft:#fbefd6}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:20px 16px 40px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+.top h1{font:700 22px Georgia,serif;margin:0}
+.top a,.link{color:var(--green);font-size:14px;font-weight:600;background:none;border:0;cursor:pointer;text-decoration:underline;padding:0;font-family:inherit}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin:0 0 14px}
+h2{font:700 19px Georgia,serif;margin:0 0 12px}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
+input,select{width:100%;font:inherit;padding:12px;border:1.5px solid #ddd4c2;border-radius:11px;background:#fff;color:var(--ink)}
+input:focus,select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px #2f6b3a22}
+button{font:600 15px system-ui,sans-serif;cursor:pointer;border-radius:11px}
+.btn{border:0;padding:12px 18px;background:var(--green);color:#fff}
+.btn.red{background:var(--red)}
+.btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.btn.wide{width:100%;margin-top:16px;padding:14px}
+.btn:disabled{opacity:.45;cursor:default}
+.msg{border-radius:11px;padding:11px 14px;margin:0 0 14px;font-size:15px}
+.msg.err{background:#fbe3dd;color:#8e271e}.msg.ok{background:var(--green-soft);color:var(--green)}
+.night{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.night strong{display:block;font-size:18px;line-height:1.3}
+.night span{display:block;color:var(--muted);font-size:14px}.night .time{color:var(--ink);font-weight:600;font-size:15px}
+.chip{display:inline-block;border-radius:99px;padding:4px 11px;font-size:13px;font-weight:700;white-space:nowrap}
+.chip.open{background:var(--green-soft);color:var(--green)}.chip.closed{background:#eee9df;color:#7a7568}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
+.stat{background:#f6f1e6;border-radius:12px;padding:10px;text-align:center}
+.stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.stat small{color:var(--muted);font-size:12px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions .btn{flex:1}
+.filters{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.filters button{border:1.5px solid var(--line);background:#fff;padding:6px 12px;font-size:14px;border-radius:99px;color:var(--ink)}
+.filters button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.order{border-top:1px solid var(--line);padding:14px 0}
+.order:first-child{border-top:0}
+.ohead{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.ohead strong{font-size:16px}
+.ometa{color:var(--muted);font-size:13px;margin-top:2px}
+.ometa a{color:inherit}
+.tag{font-size:12px;font-weight:700;border-radius:99px;padding:3px 9px;white-space:nowrap}
+.tag.unpaid{background:var(--amber-soft);color:#8a5a00}.tag.paid{background:var(--green-soft);color:var(--green)}.tag.cancel{background:#eee9df;color:#7a7568}
+.oact{display:flex;gap:8px;margin-top:10px}
+.oact select{flex:1;min-width:0;padding:9px 6px}
+.oact .btn{padding:9px 14px}
+.empty{color:var(--muted);text-align:center;padding:18px 0}
+.row2{display:flex;gap:10px}.row2>div{flex:1}
+.checkline{display:flex;gap:8px;align-items:center;font-weight:600;margin-top:14px}
+.checkline input{width:20px;height:20px;margin:0}
+.preview{background:#f6f1e6;border-radius:12px;padding:12px 14px;margin-top:14px;font-size:15px}
+.preview small{color:var(--muted);display:block}
+details summary{cursor:pointer;font:700 19px Georgia,serif;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary::after{content:"＋";float:right;color:var(--muted)}
+details[open] summary::after{content:"－"}
+.warn{color:var(--muted);font-size:13px;margin:10px 0 0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top"><h1>🍕 Pizza night admin</h1><a href="/" target="_blank">View site ↗</a></div>
+  <div id="msg" class="msg" role="status" hidden></div>
+
+  <section class="card" id="loginCard">
+    <h2>Sign in</h2>
+    <form id="login"><label for="password">Admin password</label><input id="password" type="password" autocomplete="current-password" required><button class="btn wide">Sign in</button></form>
+  </section>
+
+  <div id="dash" hidden>
+    <section class="card">
+      <div class="night"><div><strong id="night">Pizza night</strong><span id="time" class="time"></span><span id="pickup"></span></div><span class="chip" id="chip"></span></div>
+      <div class="stats">
+        <div class="stat"><b id="sLeft">0</b><small>left of 20</small></div>
+        <div class="stat"><b id="sBooked">₪0</b><small>booked</small></div>
+        <div class="stat"><b id="sPaid">₪0</b><small>received</small></div>
+      </div>
+      <div class="actions"><button class="btn" id="toggle"></button><button class="btn ghost" id="refresh">Refresh</button></div>
+    </section>
+
+    <section class="card">
+      <div class="ohead" style="margin-bottom:12px"><h2 style="margin:0">Orders</h2><button class="link" id="export">Download CSV</button></div>
+      <div class="filters" id="filters"></div>
+      <div id="orders"></div>
+    </section>
+
+    <section class="card">
+      <details id="newBox">
+        <summary>Start a new pizza night</summary>
+        <form id="new">
+          <label for="day">Date</label><input id="day" type="date" required>
+          <div class="row2"><div><label for="from">From</label><select id="from"></select></div><div><label for="until">Until</label><select id="until"></select></div></div>
+          <label for="pickupChoice">Pickup note (shown to everyone)</label>
+          <select id="pickupChoice"><option>Pickup details confirmed after ordering.</option><option>Pickup address sent on WhatsApp after you order.</option><option>Pickup from our garden. We'll message you when your pizza is ready.</option><option value="custom">Write my own…</option></select>
+          <input id="pickupText" maxlength="240" placeholder="Your pickup note" hidden style="margin-top:8px">
+          <label class="checkline"><input id="openNow" type="checkbox" checked> Open orders right away</label>
+          <div class="preview"><small>Customers will see</small><strong id="pv"></strong><div id="pvPickup"></div></div>
+          <p class="warn">This replaces the current night and deletes its orders. A CSV of them downloads automatically first.</p>
+          <button class="btn red wide" id="create">Start new night</button>
+        </form>
+      </details>
+    </section>
+    <p style="text-align:center"><button class="link" id="logout">Sign out</button></p>
+  </div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let secret='',data=null,busy=false,filter='all';
+const ils=n=>'₪'+n;
+function say(text,ok){const m=$('msg');m.hidden=!text;m.textContent=text||'';m.className='msg '+(ok?'ok':'err');if(text)m.scrollIntoView({block:'nearest',behavior:'smooth'});if(ok)setTimeout(()=>{if(m.textContent===text)m.hidden=true},3500)}
+async function api(action,extra={}){
+  if(busy)return false;busy=true;document.body.style.cursor='progress';
+  try{const r=await fetch('/api/orders',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+secret},body:JSON.stringify({action,...extra})});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.message||'Something went wrong');data=j;render();return true}
+  catch(e){say(e.message==='Unauthorized'?'Wrong password.':e.message);return false}
+  finally{busy=false;document.body.style.cursor=''}
+}
+const methodName={BIT:'Bit',PAYBOX:'PayBox',BANK:'Bank transfer',CASH:'Cash'};
+function render(){
+  if(!data)return;const s=data.status,cap=s.capacity||20;
+  $('loginCard').hidden=true;$('dash').hidden=false;
+  const parts=(s.batch?s.night:'No pizza night yet').split(' · ');$('night').textContent=parts[0];$('time').textContent=parts.slice(1).join(' · ');$('pickup').textContent=s.batch?s.pickup:'Start one below.';
+  $('chip').textContent=s.open?'Open':'Closed';$('chip').className='chip '+(s.open?'open':'closed');
+  const orders=Object.values(data.orders||{}).sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
+  const live=orders.filter(o=>o.status==='CONFIRMED');
+  $('sLeft').textContent=s.remaining;$('sBooked').textContent=ils(live.reduce((a,o)=>a+o.total,0));$('sPaid').textContent=ils(live.filter(o=>o.paymentStatus==='PAID').reduce((a,o)=>a+o.total,0));
+  $('toggle').textContent=s.open?'Close orders':'Open orders';$('toggle').className='btn'+(s.open?' red':'');$('toggle').disabled=!s.batch;
+  if(!s.batch)$('newBox').open=true;
+  const counts={all:orders.length,unpaid:live.filter(o=>o.paymentStatus!=='PAID').length,paid:live.filter(o=>o.paymentStatus==='PAID').length,cancelled:orders.length-live.length};
+  $('filters').replaceChildren(...[['all','All'],['unpaid','Unpaid'],['paid','Paid'],['cancelled','Cancelled']].map(([k,l])=>{const b=document.createElement('button');b.type='button';b.textContent=l+' '+counts[k];b.setAttribute('aria-pressed',filter===k);b.onclick=()=>{filter=k;render()};return b}));
+  const shown=orders.filter(o=>filter==='all'||(filter==='cancelled'?o.status!=='CONFIRMED':o.status==='CONFIRMED'&&(filter==='paid')===(o.paymentStatus==='PAID')));
+  const list=$('orders');list.replaceChildren();
+  if(!shown.length){const e=document.createElement('div');e.className='empty';e.textContent=orders.length?'Nothing here.':'No orders yet.';list.append(e)}
+  for(const o of shown){
+    const d=document.createElement('div');d.className='order';
+    const h=document.createElement('div');h.className='ohead';
+    const t=document.createElement('strong');t.textContent=o.name+' · '+o.qty+' 🍕 · '+ils(o.total);
+    const tag=document.createElement('span');const cancelled=o.status!=='CONFIRMED',paid=o.paymentStatus==='PAID';
+    tag.className='tag '+(cancelled?'cancel':paid?'paid':'unpaid');tag.textContent=cancelled?'Cancelled':paid?'Paid · '+(methodName[o.paymentMethod]||o.paymentMethod):'Unpaid';
+    h.append(t,tag);
+    const m=document.createElement('div');m.className='ometa';
+    const digits=o.phone.replace(/\D/g,''),wa=digits.startsWith('0')?'972'+digits.slice(1):digits;
+    const a=document.createElement('a');a.href='https://wa.me/'+wa;a.target='_blank';a.rel='noopener';a.textContent=o.phone;
+    m.append(a,document.createTextNode(' · '+o.orderId+' · '+new Date(o.createdAt).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})));
+    d.append(h,m);
+    if(!cancelled&&!paid){
+      const act=document.createElement('div');act.className='oact';
+      const sel=document.createElement('select');sel.setAttribute('aria-label','Payment method');sel.add(new Option('Paid via…',''));for(const k of ['BIT','PAYBOX','BANK','CASH'])sel.add(new Option(methodName[k],k));
+      const ok=document.createElement('button');ok.className='btn';ok.textContent='Mark paid';
+      ok.onclick=async()=>{if(!sel.value){sel.focus();say('Choose how they paid first.');return}if(confirm('Did you actually receive '+ils(o.total)+' from '+o.name+' via '+methodName[sel.value]+'?')&&await api('mark-paid',{orderId:o.orderId,batch:s.batch,method:sel.value,confirm:true}))say('Marked as paid.',true)};
+      const x=document.createElement('button');x.className='btn ghost';x.textContent='Cancel';
+      x.onclick=async()=>{if(confirm('Cancel '+o.name+'’s order and free up '+o.qty+' pizza'+(o.qty===1?'':'s')+'?')&&await api('cancel',{orderId:o.orderId,batch:s.batch}))say('Order cancelled.',true)};
+      act.append(sel,ok,x);d.append(act);
+    }
+    list.append(d);
+  }
+}
+function exportCsv(){
+  if(!data)return;const cell=v=>{let s=String(v??'');if(/^[\s]*[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+  const cols=['orderId','name','phone','qty','total','status','paymentStatus','paymentMethod','paidAt','createdAt'];
+  const csv=[cols.join(','),...Object.values(data.orders||{}).map(o=>cols.map(k=>cell(o[k])).join(','))].join('\r\n');
+  const u=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='zeffs-orders-'+new Date().toISOString().slice(0,10)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
+}
+$('login').onsubmit=async e=>{e.preventDefault();secret=$('password').value;if(await api('admin-list')){$('password').value='';say('')}else secret=''};
+$('refresh').onclick=async()=>{if(await api('admin-list'))say('Up to date.',true)};
+$('toggle').onclick=async()=>{const open=!data.status.open;if(!open&&!confirm('Close orders? Customers won’t be able to order until you reopen.'))return;if(await api('set-open',{open}))say(open?'Orders are open.':'Orders are closed.',true)};
+$('logout').onclick=()=>{secret='';data=null;$('dash').hidden=true;$('loginCard').hidden=false;say('')};
+$('export').onclick=exportCsv;
+
+// New night form
+const times=[];for(let m=11*60;m<=23*60;m+=15)times.push(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));
+for(const t of times){$('from').add(new Option(t,t));$('until').add(new Option(t,t))}$('from').value='18:00';$('until').value='20:00';
+const today=new Date();const thu=new Date(today);thu.setDate(today.getDate()+((4-today.getDay()+7)%7||7));
+$('day').value=thu.toLocaleDateString('en-CA');$('day').min=today.toLocaleDateString('en-CA');
+const nightText=()=>$('day').value?new Date($('day').value+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})+' · '+$('from').value+'–'+$('until').value:'';
+const pickupText=()=>$('pickupChoice').value==='custom'?$('pickupText').value.trim():$('pickupChoice').value;
+function preview(){const c=$('pickupChoice').value==='custom';$('pickupText').hidden=!c;$('pickupText').required=c;$('pv').textContent=nightText()||'Pick a date';$('pvPickup').textContent=pickupText();$('create').textContent=$('openNow').checked?'Start night & open orders':'Start night (closed)'}
+for(const id of ['day','from','until','pickupChoice','pickupText','openNow'])$(id).addEventListener('input',preview);preview();
+$('new').onsubmit=async e=>{
+  e.preventDefault();
+  if($('until').value<=$('from').value){say('The end time has to be after the start time.');return}
+  if(!pickupText()){say('Write a pickup note.');return}
+  const had=Object.keys(data?.orders||{}).length;
+  if(!confirm('Start “'+nightText()+'”?'+(had?'\n\nThe current night’s '+had+' order(s) will be deleted. A CSV copy downloads first.':'')))return;
+  if(had)exportCsv();
+  if(data?.status.open&&!await api('set-open',{open:false}))return;
+  if(!await api('new-batch',{night:nightText(),pickup:pickupText(),confirm:true}))return;
+  if($('openNow').checked&&!await api('set-open',{open:true}))return;
+  filter='all';$('newBox').open=false;render();say('New night started'+($('openNow').checked?' and orders are open.':'.'),true);
+};
+</script>
+</body>
+</html>
