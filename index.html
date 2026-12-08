@@ -60,7 +60,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-app
 .check{width:60px;height:60px;border-radius:50%;background:var(--green);color:#fff;display:grid;place-items:center;font-size:30px;margin:4px auto 12px}
 .done h2{font:700 24px Georgia,serif;margin:0 0 4px}
 .done p{margin:0;color:var(--muted)}
-.summary{display:flex;justify-content:space-between;background:#f6f1e6;border-radius:12px;padding:12px 14px;margin-top:16px;font-size:15px;text-align:left}
+.summary{display:flex;justify-content:space-between;background:#f6f1e6;border-radius:12px;padding:12px 14px;margin-top:16px;font-size:15px;text-align:start}
 .summary b{display:block;font-size:13px;color:var(--muted);font-weight:600}
 .summary span{font-weight:800;font-size:17px}
 .paytitle{font:700 20px Georgia,serif;margin:0 0 4px}
@@ -70,7 +70,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-app
 .steps{margin:0;padding:0;list-style:none;counter-reset:s}
 .steps li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;margin:0 0 12px;font-size:15px}
 .steps li::before{content:counter(s);flex:none;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;font-weight:700;display:grid;place-items:center;margin-top:1px}
-.copyrow{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 10px 10px 14px;margin:0 0 8px;background:#fff}
+.copyrow{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px;padding-inline-start:14px;margin:0 0 8px;background:#fff}
 .copyrow small{display:block;color:var(--muted);font-size:12px}
 .copyrow strong{font-size:17px;overflow-wrap:anywhere}
 .copy{flex:none;border:1px solid var(--line);background:#f7f3ea;border-radius:9px;padding:8px 12px;font:600 14px system-ui,sans-serif;color:var(--ink);cursor:pointer;min-width:70px}
@@ -99,111 +99,222 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-app
 .special>p{color:var(--muted);margin:0;font-size:15px}
 .ghostbtn{width:100%;margin-top:16px;border:1.5px solid var(--green);background:#fff;color:var(--green);border-radius:14px;min-height:50px;font:700 16px system-ui,sans-serif;cursor:pointer}
 .wa{display:flex;justify-content:center;align-items:center;gap:8px;text-decoration:none;background:#1f8f4e;color:#fff;font-weight:700;border-radius:14px;min-height:52px;margin-top:14px}
+.lang{display:flex;justify-content:flex-end;gap:4px;margin:-6px 0 0}
+.lang button{border:1px solid var(--line);background:#fffdf8;color:var(--muted);border-radius:99px;padding:6px 14px;font:600 14px system-ui,sans-serif;cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+[dir=rtl] .brand h1,[dir=rtl] .pizza h2,[dir=rtl] .price,[dir=rtl] .done h2,[dir=rtl] .paytitle,[dir=rtl] .special h2,[dir=rtl] .closed h2{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:0}
 footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 0}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <main class="wrap">
+  <div class="lang" role="group" aria-label="Language / שפה">
+    <button type="button" data-lang="he" lang="he">עברית</button><button type="button" data-lang="en" lang="en">English</button>
+  </div>
   <header class="brand">
-    <img src="/rhea-logo.webp" alt="Rhea the dog in a chef’s hat behind a pizza" width="180" height="180">
-    <h1>Rhea’s Pizza</h1>
-    <p>Wood-fired Margherita, taste-tested by Rhea 🐾</p>
+    <img src="/rhea-logo.webp" data-t-alt="logoAlt" alt="" width="180" height="180">
+    <h1 data-t="brand">Rhea’s Pizza</h1>
+    <p data-t="tagline"></p>
   </header>
 
   <section class="card" aria-live="polite">
-    <div class="when"><div class="ic" aria-hidden="true">📅</div><div><strong id="night">Loading…</strong><span id="time" class="time"></span><span id="pickup"></span></div></div>
-    <div class="chip off" id="chip">Checking…</div>
+    <div class="when"><div class="ic" aria-hidden="true">📅</div><div><strong id="night"></strong><span id="time" class="time"></span><span id="pickup"></span></div></div>
+    <div class="chip off" id="chip"></div>
   </section>
 
   <!-- Order form -->
   <section class="card" id="orderCard">
-    <div class="pizza"><h2>Margherita</h2><span class="price" id="price">₪25</span></div>
-    <p class="desc">Tomato, mozzarella, olive oil and fresh basil on hand-stretched dough.</p>
-    <p class="allergy">Contains gluten and milk.</p>
+    <div class="pizza"><h2 data-t="margherita"></h2><span class="price" id="price">₪25</span></div>
+    <p class="desc" data-t="desc"></p>
+    <p class="allergy" data-t="allergy"></p>
     <form id="form" novalidate>
-      <div class="row" style="margin-top:20px"><span class="lbl">How many?</span>
-        <div class="stepper"><button type="button" id="minus" aria-label="One less">−</button><output id="qty" aria-live="polite">1</output><button type="button" id="plus" aria-label="One more">+</button></div>
+      <div class="row" style="margin-top:20px"><span class="lbl" data-t="howMany"></span>
+        <div class="stepper"><button type="button" id="minus" data-t-aria="oneLess">−</button><output id="qty" aria-live="polite">1</output><button type="button" id="plus" data-t-aria="oneMore">+</button></div>
       </div>
-      <div class="field" id="slotField" hidden><span class="lbl" id="slotLbl">When do you want it?</span>
+      <div class="field" id="slotField" hidden><span class="lbl" id="slotLbl" data-t="whenLbl"></span>
         <div class="slots" id="slots" role="group" aria-labelledby="slotLbl"></div>
         <p class="slotnote" id="slotNote"></p>
       </div>
-      <div class="field"><label for="name">Your name</label><input id="name" autocomplete="name" maxlength="80" placeholder="e.g. Dana Cohen" required></div>
-      <div class="field"><label for="phone">Phone (WhatsApp)</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="050-123-4567" required></div>
+      <div class="field"><label for="name" data-t="yourName"></label><input id="name" autocomplete="name" maxlength="80" data-t-ph="namePh" required></div>
+      <div class="field"><label for="phone" data-t="phoneLbl"></label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="050-123-4567" dir="ltr" required></div>
       <div id="error" class="alert" role="alert" hidden></div>
-      <button class="cta" id="submit" type="submit" disabled><span id="ctaText">Reserve</span><span id="ctaTotal">₪25</span></button>
-      <p class="hint">No payment now. You’ll pay after reserving.</p>
+      <button class="cta" id="submit" type="submit" disabled><span id="ctaText"></span><span id="ctaTotal">₪25</span></button>
+      <p class="hint" data-t="payLater"></p>
     </form>
   </section>
 
   <!-- Closed / sold out -->
   <section class="card closed" id="closedCard" hidden>
     <div class="big" id="closedIcon">🍕</div>
-    <h2 id="closedTitle">Orders are closed</h2>
-    <p id="closedText">Check back soon for the next pizza night.</p>
+    <h2 id="closedTitle"></h2>
+    <p id="closedText"></p>
   </section>
 
   <!-- Confirmation + payment -->
   <section id="doneCard" hidden>
     <div class="card done">
       <div class="check" aria-hidden="true">✓</div>
-      <h2 id="doneTitle">You’re booked!</h2>
+      <h2 id="doneTitle"></h2>
       <p id="doneWhen"></p>
       <div class="startbox" id="doneStart" hidden></div>
-      <div class="summary"><div><b>Order</b><span id="doneRef"></span></div><div style="text-align:right"><b>To pay</b><span id="doneAmount"></span></div></div>
+      <div class="summary"><div><b data-t="order"></b><span id="doneRef"></span></div><div style="text-align:end"><b data-t="toPay"></b><span id="doneAmount"></span></div></div>
     </div>
     <div class="card">
-      <h3 class="paytitle">How to pay</h3>
-      <p class="desc" style="margin:0">Pick whichever is easiest for you.</p>
+      <h3 class="paytitle" data-t="howPay"></h3>
+      <p class="desc" style="margin:0" data-t="pickEasiest"></p>
       <div class="tabs" role="tablist" id="tabs"></div>
       <div id="payBody"></div>
-      <p class="note">We confirm every payment by hand. Already paid? No need to pay again.</p>
+      <p class="note" data-t="payNote"></p>
     </div>
-    <button class="again" id="again" type="button">Make another order</button>
+    <button class="again" id="again" type="button" data-t="again"></button>
   </section>
 
   <!-- Special order -->
   <section class="card special" id="specialCard">
     <div id="spIntro">
-      <h2>🎉 Need a bigger order?</h2>
-      <p>Party, a big batch, or a different day or time? Tell us what you need and we’ll get back to you.</p>
-      <button class="ghostbtn" id="spOpen" type="button">Make a special request</button>
+      <h2 data-t="spTitle"></h2>
+      <p data-t="spText"></p>
+      <button class="ghostbtn" id="spOpen" type="button" data-t="spOpen"></button>
     </div>
     <form id="spForm" novalidate hidden>
-      <h2>🎉 Special request</h2>
+      <h2 data-t="spFormTitle"></h2>
       <div class="two">
-        <div class="field"><label for="spDate">Date</label><input id="spDate" type="date" required></div>
-        <div class="field"><label for="spTime">Time</label><select id="spTime"></select></div>
+        <div class="field"><label for="spDate" data-t="date"></label><input id="spDate" type="date" required></div>
+        <div class="field"><label for="spTime" data-t="time"></label><select id="spTime"></select></div>
       </div>
-      <div class="field"><label for="spQty">How many pizzas?</label><input id="spQty" type="number" inputmode="numeric" min="1" max="200" value="10"></div>
-      <div class="field"><label for="spName">Your name</label><input id="spName" autocomplete="name" maxlength="80" placeholder="e.g. Dana Cohen"></div>
-      <div class="field"><label for="spPhone">Phone (WhatsApp)</label><input id="spPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="050-123-4567"></div>
+      <div class="field"><label for="spQty" data-t="spQty"></label><input id="spQty" type="number" inputmode="numeric" min="1" max="200" value="10"></div>
+      <div class="field"><label for="spName" data-t="yourName"></label><input id="spName" autocomplete="name" maxlength="80" data-t-ph="namePh"></div>
+      <div class="field"><label for="spPhone" data-t="phoneLbl"></label><input id="spPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="050-123-4567" dir="ltr"></div>
       <div id="spError" class="alert" role="alert" hidden></div>
-      <button class="cta center" id="spSubmit" type="submit">Send request</button>
-      <p class="hint">Nothing to pay now. We’ll confirm the details and price with you.</p>
+      <button class="cta center" id="spSubmit" type="submit" data-t="spSubmit"></button>
+      <p class="hint" data-t="spHint"></p>
     </form>
     <div id="spDone" class="done" hidden>
       <div class="check" aria-hidden="true">✓</div>
-      <h2>Request sent!</h2>
+      <h2 data-t="spDoneTitle"></h2>
       <p id="spDoneText"></p>
-      <a class="wa" id="spWa" target="_blank" rel="noopener noreferrer" hidden>💬 Also send it on WhatsApp</a>
-      <button class="again" id="spAgain" type="button">Send another request</button>
+      <a class="wa" id="spWa" target="_blank" rel="noopener noreferrer" hidden data-t="spWa"></a>
+      <button class="again" id="spAgain" type="button" data-t="spAgain"></button>
     </div>
   </section>
 
-  <footer>Made in small batches, with love (and a very good girl) 🐶🍕</footer>
+  <footer data-t="footer"></footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-let state={remaining:0,capacity:20,price:25,open:false,batch:''},qty=1,slot=null,busy=false,done=false,pending=null,loaded=false;
+const LTR=s=>'⁦'+s+'⁩';
+const T={
+en:{
+  title:'Rhea’s Pizza · Order',brand:'Rhea’s Pizza',logoAlt:'Rhea the dog in a chef’s hat behind a pizza',tagline:'Wood-fired Margherita, taste-tested by Rhea 🐾',
+  loading:'Loading…',pizzaNight:'Pizza night',checking:'Checking…',ordersClosed:'Orders closed',soldOutChip:'Sold out',taking:'Taking orders',
+  margherita:'Margherita',desc:'Tomato, mozzarella, olive oil and fresh basil on hand-stretched dough.',allergy:'Contains gluten and milk.',
+  howMany:'How many?',oneLess:'One less',oneMore:'One more',whenLbl:'When do you want it?',yourName:'Your name',namePh:'e.g. Dana Cohen',phoneLbl:'Phone (WhatsApp)',
+  payLater:'No payment now. You’ll pay after reserving.',
+  reserve:q=>'Reserve '+q+' pizza'+(q===1?'':'s'),reserving:'Reserving…',tryAgain:'Try again',
+  closedTitle:'Orders are closed',closedText:'Check back soon for the next pizza night.',soldTitle:'Sold out!',soldText:'Everything’s taken for this night. See you next time!',
+  full:'Full',available:'Available',tooMany:'Too many',
+  startText:(a,b)=>'We’ll start making your pizza between '+a+' and '+b+'.',
+  slotPick:'Pick a 15-minute slot. Greyed-out times are already booked.',slotPickFit:q=>'Pick a 15-minute slot. Greyed-out times are booked or can’t fit '+q+' pizzas.',
+  booked:f=>f?'You’re booked, '+f+'!':'You’re booked!',pizzas:q=>q+' pizza'+(q===1?'':'s'),
+  order:'Order',toPay:'To pay',howPay:'How to pay',pickEasiest:'Pick whichever is easiest for you.',payNote:'We confirm every payment by hand. Already paid? No need to pay again.',again:'Make another order',
+  Bit:'Bit',PayBox:'PayBox',Bank:'Bank',
+  appStepsUrl:(n,a,r)=>['Tap the button below to open '+n+'.','Pay '+a+'.','Write '+r+' in the note.'],
+  appSteps:(n,a,r)=>['Open the '+n+' app.','Send '+a+' to the number below.','Write '+r+' in the note.'],
+  phoneNumber:'Phone number',amount:'Amount',note:'Note',open:n=>'Open '+n,
+  bankSteps:['In your bank app, add a new transfer.','Copy in the details below.'],
+  holder:'Account holder',bank:'Bank',bankCode:'Bank code',branch:'Branch',account:'Account number',reference:'Reference',copyAll:'Copy all details',copy:'Copy',copied:'Copied',
+  pickTime:'Please pick a time for your pizza.',addName:'Please add your name.',addPhone:'Please add a phone number we can reach you on.',generic:'Something went wrong. Please try again.',
+  noConfirm:'We couldn’t confirm your order. Check your connection and tap “Try again”.',loadFail:'Couldn’t load today’s pizza night. Please refresh the page.',lastPending:'Your last order wasn’t confirmed. Tap “Try again” to finish it.',
+  spTitle:'🎉 Need a bigger order?',spText:'Party, a big batch, or a different day or time? Tell us what you need and we’ll get back to you.',spOpen:'Make a special request',spFormTitle:'🎉 Special request',
+  date:'Date',time:'Time',spQty:'How many pizzas?',spSubmit:'Send request',sending:'Sending…',spHint:'Nothing to pay now. We’ll confirm the details and price with you.',
+  spDoneTitle:'Request sent!',spDoneText:(q,d,t)=>q+' · '+d+' at '+t+'. We’ll get back to you on WhatsApp soon.',spWa:'💬 Also send it on WhatsApp',spAgain:'Send another request',
+  pickDate:'Please pick a date.',qtyRange:'How many pizzas? (1 to 200)',spSendFail:'We couldn’t send your request. Check your connection and try again.',
+  waText:(id,q,d,t,n,p)=>'Hi! Special pizza request ('+id+')\n'+q+' · '+d+' at '+t+'\n— '+n+', '+p,
+  footer:'Made in small batches, with love (and a very good girl) 🐶🍕'
+},
+he:{
+  title:'הפיצה של ריאה · הזמנה',brand:'הפיצה של ריאה',logoAlt:'הכלבה ריאה עם כובע שף מאחורי פיצה',tagline:'מרגריטה מתנור עצים, באישור הטועמת הראשית: ריאה 🐾',
+  loading:'טוען…',pizzaNight:'ערב פיצה',checking:'בודקים…',ordersClosed:'ההזמנות סגורות',soldOutChip:'אזל',taking:'מקבלים הזמנות',
+  margherita:'מרגריטה',desc:'עגבניות, מוצרלה, שמן זית ובזיליקום טרי על בצק שנמתח ביד.',allergy:'מכיל גלוטן וחלב.',
+  howMany:'כמה פיצות?',oneLess:'אחת פחות',oneMore:'עוד אחת',whenLbl:'מתי תרצו את הפיצה?',yourName:'השם שלך',namePh:'לדוגמה: דנה כהן',phoneLbl:'טלפון (וואטסאפ)',
+  payLater:'לא משלמים עכשיו. התשלום אחרי ההזמנה.',
+  reserve:q=>q===1?'הזמנת פיצה אחת':'הזמנת '+q+' פיצות',reserving:'שולחים…',tryAgain:'לנסות שוב',
+  closedTitle:'ההזמנות סגורות',closedText:'בדקו שוב בקרוב לערב הפיצה הבא.',soldTitle:'הכול נחטף!',soldText:'כל הפיצות לערב הזה כבר הוזמנו. נתראה בפעם הבאה!',
+  full:'מלא',available:'פנוי',tooMany:'יותר מדי',
+  startText:(a,b)=>'נתחיל להכין את הפיצה שלכם בין '+a+' ל־'+b+'.',
+  slotPick:'בחרו חלון של 15 דקות. שעות באפור כבר תפוסות.',slotPickFit:q=>'בחרו חלון של 15 דקות. שעות באפור תפוסות או שאין בהן מקום ל־'+q+' פיצות.',
+  booked:f=>f?'ההזמנה נקלטה, '+f+'!':'ההזמנה נקלטה!',pizzas:q=>q===1?'פיצה אחת':q+' פיצות',
+  order:'הזמנה',toPay:'לתשלום',howPay:'איך משלמים',pickEasiest:'בחרו מה שהכי נוח לכם.',payNote:'אנחנו מאשרים כל תשלום ידנית. כבר שילמתם? אין צורך לשלם שוב.',again:'הזמנה נוספת',
+  Bit:'ביט',PayBox:'פייבוקס',Bank:'העברה בנקאית',
+  appStepsUrl:(n,a,r)=>['לחצו על הכפתור למטה כדי לפתוח את '+n+'.','שלמו '+a+'.','כתבו '+r+' בהערה.'],
+  appSteps:(n,a,r)=>['פתחו את אפליקציית '+n+'.','שלחו '+a+' למספר שלמטה.','כתבו '+r+' בהערה.'],
+  phoneNumber:'מספר טלפון',amount:'סכום',note:'הערה',open:n=>'פתיחת '+n,
+  bankSteps:['באפליקציית הבנק, צרו העברה חדשה.','העתיקו את הפרטים שלמטה.'],
+  holder:'שם בעל החשבון',bank:'בנק',bankCode:'קוד בנק',branch:'סניף',account:'מספר חשבון',reference:'אסמכתא',copyAll:'העתקת כל הפרטים',copy:'העתקה',copied:'הועתק',
+  pickTime:'בחרו שעה לפיצה.',addName:'הוסיפו את השם שלכם.',addPhone:'הוסיפו מספר טלפון שנוכל להשיג אתכם בו.',generic:'משהו השתבש. נסו שוב.',
+  noConfirm:'לא הצלחנו לאשר את ההזמנה. בדקו את החיבור ולחצו "לנסות שוב".',loadFail:'לא הצלחנו לטעון את ערב הפיצה. רעננו את הדף.',lastPending:'ההזמנה הקודמת לא אושרה. לחצו "לנסות שוב" כדי לסיים אותה.',
+  spTitle:'🎉 צריכים הזמנה גדולה?',spText:'מסיבה, כמות גדולה, או יום ושעה אחרים? ספרו לנו מה אתם צריכים ונחזור אליכם.',spOpen:'שליחת בקשה מיוחדת',spFormTitle:'🎉 בקשה מיוחדת',
+  date:'תאריך',time:'שעה',spQty:'כמה פיצות?',spSubmit:'שליחת הבקשה',sending:'שולחים…',spHint:'לא משלמים עכשיו. נאשר איתכם את הפרטים והמחיר.',
+  spDoneTitle:'הבקשה נשלחה!',spDoneText:(q,d,t)=>q+' · '+d+' בשעה '+t+'. נחזור אליכם בוואטסאפ בקרוב.',spWa:'💬 לשלוח גם בוואטסאפ',spAgain:'שליחת בקשה נוספת',
+  pickDate:'בחרו תאריך.',qtyRange:'כמה פיצות? (1 עד 200)',spSendFail:'לא הצלחנו לשלוח את הבקשה. בדקו את החיבור ונסו שוב.',
+  waText:(id,q,d,t,n,p)=>'היי! בקשה מיוחדת לפיצה ('+id+')\n'+q+' · '+d+' בשעה '+t+'\n— '+n+', '+p,
+  footer:'נאפה בכמויות קטנות, באהבה (ובפיקוח של כלבה טובה במיוחד) 🐶🍕'
+}};
+const SERVER_HE={
+  'Not enough pizzas remaining. Please adjust your quantity.':'אין מספיק פיצות. נסו כמות קטנה יותר.',
+  'That time just filled up. Please pick another time.':'השעה הזו בדיוק התמלאה. בחרו שעה אחרת.',
+  'Please pick a time.':'בחרו שעה.',
+  'Orders are currently closed.':'ההזמנות סגורות כרגע.',
+  'Pizza night has changed. Please check the new date.':'ערב הפיצה השתנה. בדקו את התאריך החדש.',
+  'Please enter valid order details.':'בדקו שפרטי ההזמנה נכונים.',
+  'Orders are full for this night.':'ההזמנות לערב הזה מלאות.',
+  'Please add your name and a phone number.':'הוסיפו שם ומספר טלפון.',
+  'Please refresh the page and try again.':'רעננו את הדף ונסו שוב.',
+  'How many pizzas? (1 to 200)':'כמה פיצות? (1 עד 200)',
+  'Please pick a date from today on.':'בחרו תאריך מהיום והלאה.',
+  'We can’t take more requests online right now. Please message us on WhatsApp.':'אי אפשר לקבל עוד בקשות באתר כרגע. שלחו לנו הודעה בוואטסאפ.',
+  'Please try again.':'נסו שוב.',
+  'Ordering service unavailable. Please retry.':'מערכת ההזמנות לא זמינה כרגע. נסו שוב.'
+};
+const PICKUP_HE={
+  'Pickup details confirmed after ordering.':'פרטי האיסוף יישלחו אחרי ההזמנה.',
+  'Pickup address sent on WhatsApp after you order.':'כתובת האיסוף תישלח בוואטסאפ אחרי ההזמנה.',
+  "Pickup from our garden. We'll message you when your pizza is ready.":'איסוף מהגינה שלנו. נשלח הודעה כשהפיצה מוכנה.'
+};
+const DAYS_HE={Sunday:'יום ראשון',Monday:'יום שני',Tuesday:'יום שלישי',Wednesday:'יום רביעי',Thursday:'יום חמישי',Friday:'יום שישי',Saturday:'שבת'};
+const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MONTHS_HE=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+let lang=(()=>{try{const s=localStorage.getItem('rhea-lang');if(s==='he'||s==='en')return s}catch{}return (navigator.languages||[navigator.language||'']).some(l=>/^(he|iw)\b/i.test(l))?'he':'en'})();
+const t=(k,...a)=>{const v=T[lang][k]??T.en[k];return typeof v==='function'?v(...a):v};
+const srv=m=>lang==='he'&&SERVER_HE[m]?SERVER_HE[m]:m;
+function dayText(s){if(lang!=='he')return s;const m=/^(\w+)\s+(\d{1,2})\s+(\w+)$/.exec(s.trim());if(!m||!DAYS_HE[m[1]]||MONTHS.indexOf(m[3])<0)return s;return DAYS_HE[m[1]]+', '+m[2]+' ב'+MONTHS_HE[MONTHS.indexOf(m[3])]}
+const nightParts=()=>{const p=(state.night||'').split(' · ');return state.night?[dayText(p[0]),p.slice(1).join(' · ')]:[t('pizzaNight'),'']};
+const nightText=()=>{const [d,h]=nightParts();return h?d+' · '+LTR(h):d};
+const fmtDate=iso=>new Date(iso+'T12:00').toLocaleDateString(lang==='he'?'he-IL':'en-GB',{weekday:'long',day:'numeric',month:'long'});
+
+let state={remaining:0,capacity:20,price:25,open:false,batch:''},qty=1,slot=null,busy=false,done=false,pending=null,loaded=false,lastDone=null,errKey=null,errMsg='',lastSp=null;
 const ils=n=>'₪'+n;
 const fmtPhone=p=>/^05\d{8}$/.test(p)?p.slice(0,3)+'-'+p.slice(3,6)+'-'+p.slice(6):p;
 async function call(payload){const r=await fetch('/api/orders',{method:payload?'POST':'GET',cache:'no-store',headers:payload?{'Content-Type':'application/json'}:{},body:payload?JSON.stringify(payload):undefined});if(!r.ok)throw Error('Server unavailable');return r.json()}
 
+function applyLang(){
+  document.documentElement.lang=lang;document.documentElement.dir=lang==='he'?'rtl':'ltr';document.title=t('title');
+  for(const el of document.querySelectorAll('[data-t]'))el.textContent=t(el.dataset.t);
+  for(const el of document.querySelectorAll('[data-t-ph]'))el.placeholder=t(el.dataset.tPh);
+  for(const el of document.querySelectorAll('[data-t-aria]'))el.setAttribute('aria-label',t(el.dataset.tAria));
+  for(const el of document.querySelectorAll('[data-t-alt]'))el.alt=t(el.dataset.tAlt);
+  for(const b of document.querySelectorAll('.lang button'))b.setAttribute('aria-pressed',String(b.dataset.lang===lang));
+  showError(errKey,errMsg);
+  render();
+  if(done&&lastDone)showDone(lastDone,true);
+  if(lastSp)spDoneText();
+  if(!spBusy)$('spSubmit').textContent=t('spSubmit');
+}
+for(const b of document.querySelectorAll('.lang button'))b.onclick=()=>{lang=b.dataset.lang;try{localStorage.setItem('rhea-lang',lang)}catch{}applyLang()};
+
 const hasSlots=()=>Array.isArray(state.slots)&&state.slots.length>0;
 const maxPerOrder=()=>hasSlots()?Math.max(0,...state.slots.map(x=>x.left)):state.remaining;
-const startText=(a,b)=>'We’ll start making your pizza between '+a+' and '+b+'.';
 function renderSlots(q){
   const field=$('slotField'),box=$('slots');
   field.hidden=!hasSlots();if(field.hidden){slot=null;return}
@@ -214,33 +325,33 @@ function renderSlots(q){
     const fits=x.left>=q;
     b.disabled=busy||!!pending||!fits;
     b.setAttribute('aria-pressed',String(x.time===(pending?pending.slot:slot)));
-    const t=document.createElement('b');t.textContent=x.time;
-    const sm=document.createElement('small');sm.textContent=x.left===0?'Full':fits?'Available':'Too many';
-    b.append(t,sm);b.setAttribute('aria-label',x.time+', '+sm.textContent);
-    b.onclick=()=>{slot=x.time;showError('');render()};
+    const tm=document.createElement('b');tm.textContent=x.time;
+    const sm=document.createElement('small');sm.textContent=x.left===0?t('full'):fits?t('available'):t('tooMany');
+    b.append(tm,sm);b.setAttribute('aria-label',x.time+', '+sm.textContent);
+    b.onclick=()=>{slot=x.time;showError(null);render()};
     box.append(b);
   }
   const cur=state.slots.find(x=>x.time===(pending?pending.slot:slot));
   const note=$('slotNote');note.replaceChildren();
-  if(cur){const st=document.createElement('strong');st.textContent=startText(cur.time,cur.until);note.append(st)}
-  else note.textContent=state.slots.some(x=>x.left>0&&x.left<q)?'Pick a 15-minute slot. Greyed-out times are booked or can’t fit '+q+' pizzas.':'Pick a 15-minute slot. Greyed-out times are already booked.';
+  if(cur){const st=document.createElement('strong');st.textContent=t('startText',cur.time,cur.until);note.append(st)}
+  else note.textContent=state.slots.some(x=>x.left>0&&x.left<q)?t('slotPickFit',q):t('slotPick');
 }
 function render(){
   const left=state.remaining,maxQ=maxPerOrder(),open=state.open&&left>0&&maxQ>0;
-  const parts=(state.night||'Pizza night').split(' · ');$('night').textContent=parts[0];$('time').textContent=parts.slice(1).join(' · ');
-  $('pickup').textContent=state.pickup||'';
+  if(loaded){const [d,h]=nightParts();$('night').textContent=d;$('time').textContent=h?LTR(h):''}else{$('night').textContent=t('loading');$('time').textContent=''}
+  $('pickup').textContent=lang==='he'&&PICKUP_HE[state.pickup]?PICKUP_HE[state.pickup]:(state.pickup||'');
   const chip=$('chip');
   const soldOut=left===0||maxQ===0;
   chip.className='chip'+(!loaded||!state.open||soldOut?' off':'');
-  chip.textContent=!loaded?'Checking…':!state.open?'Orders closed':soldOut?'Sold out':'Taking orders';
+  chip.textContent=!loaded?t('checking'):!state.open?t('ordersClosed'):soldOut?t('soldOutChip'):t('taking');
   if(done){$('orderCard').hidden=true;$('closedCard').hidden=true;$('doneCard').hidden=false;return}
   const showForm=open||!!pending||!loaded;
   $('orderCard').hidden=!showForm;$('closedCard').hidden=showForm;
   if(!showForm){
-    const sold=state.open&&(left===0||maxQ===0);
+    const sold=state.open&&soldOut;
     $('closedIcon').textContent=sold?'🔥':'🍕';
-    $('closedTitle').textContent=sold?'Sold out!':'Orders are closed';
-    $('closedText').textContent=sold?'Everything’s taken for this night. See you next time!':'Check back soon for the next pizza night.';
+    $('closedTitle').textContent=sold?t('soldTitle'):t('closedTitle');
+    $('closedText').textContent=sold?t('soldText'):t('closedText');
   }
   if(!pending)qty=Math.min(Math.max(qty,1),Math.max(maxQ,1));
   const q=pending?pending.qty:qty;
@@ -249,66 +360,69 @@ function render(){
   renderSlots(q);
   $('name').disabled=$('phone').disabled=busy||!!pending;
   $('submit').disabled=busy||(!pending&&(!open||(hasSlots()&&!slot)));
-  $('ctaText').textContent=busy?'Reserving…':pending?'Try again':'Reserve '+q+' pizza'+(q===1?'':'s');
+  $('ctaText').textContent=busy?t('reserving'):pending?t('tryAgain'):t('reserve',q);
   $('ctaTotal').textContent=ils(q*state.price);
 }
-function showError(s){$('error').hidden=!s;$('error').textContent=s||''}
+// key = translation key, or null with msg = raw (server) message
+function showError(key,msg){errKey=key||null;errMsg=key?'':(msg||'');const s=errKey?t(errKey):srv(errMsg);$('error').hidden=!s;$('error').textContent=s||''}
 
 async function copy(btn,value){
-  try{await navigator.clipboard.writeText(value)}catch{const t=document.createElement('textarea');t.value=value;document.body.append(t);t.select();try{document.execCommand('copy')}catch{}t.remove()}
-  btn.textContent='Copied';btn.classList.add('ok');setTimeout(()=>{btn.textContent='Copy';btn.classList.remove('ok')},1600);
+  try{await navigator.clipboard.writeText(value)}catch{const x=document.createElement('textarea');x.value=value;document.body.append(x);x.select();try{document.execCommand('copy')}catch{}x.remove()}
+  const label=btn.textContent;btn.textContent=t('copied');btn.classList.add('ok');setTimeout(()=>{btn.textContent=label;btn.classList.remove('ok')},1600);
 }
 function copyRow(label,value,shown){
   const r=document.createElement('div');r.className='copyrow';
   const d=document.createElement('div');const s=document.createElement('small');s.textContent=label;const b=document.createElement('strong');b.textContent=shown||value;b.dir='auto';d.append(s,b);
-  const c=document.createElement('button');c.type='button';c.className='copy';c.textContent='Copy';c.onclick=()=>copy(c,String(value));
+  const c=document.createElement('button');c.type='button';c.className='copy';c.textContent=t('copy');c.onclick=()=>copy(c,String(value));
   r.append(d,c);return r;
 }
-function stepsList(items){const ol=document.createElement('ol');ol.className='steps';for(const t of items){const li=document.createElement('li');li.textContent=t;ol.append(li)}return ol}
+function stepsList(items){const ol=document.createElement('ol');ol.className='steps';for(const x of items){const li=document.createElement('li');li.textContent=x;ol.append(li)}return ol}
 function appLink(href,text,color){const a=document.createElement('a');a.className='applink';a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=text;a.style.background=color;return a}
 
-function showDone(res){
-  done=true;
+function showDone(res,relang){
+  done=true;lastDone=res;
   const p=res.payment||{},amount=res.total,ref=res.orderId,first=(res.name||$('name').value||'').trim().split(/\s+/)[0];
-  $('doneTitle').textContent=first?'You’re booked, '+first+'!':'You’re booked!';
-  $('doneWhen').textContent=res.qty+' pizza'+(res.qty===1?'':'s')+' · '+(state.night||'');
-  const ds=$('doneStart');ds.hidden=!res.slot;if(res.slot)ds.textContent='🔥 '+startText(res.slot,res.slotUntil||'');
+  $('doneTitle').textContent=t('booked',first);
+  $('doneWhen').textContent=t('pizzas',res.qty)+' · '+nightText();
+  const ds=$('doneStart');ds.hidden=!res.slot;if(res.slot)ds.textContent='🔥 '+t('startText',res.slot,res.slotUntil||'');
   $('doneRef').textContent=ref;$('doneAmount').textContent=ils(amount);
   const methods=[];
-  if(p.phone||p.bitUrl)methods.push(['Bit',()=>appPane('Bit',p.bitUrl,'#163c68')]);
-  if(p.phone||p.payboxUrl)methods.push(['PayBox',()=>appPane('PayBox',p.payboxUrl,'#145cc5')]);
+  if(p.phone||p.bitUrl)methods.push(['Bit',()=>appPane(t('Bit'),p.bitUrl,'#163c68')]);
+  if(p.phone||p.payboxUrl)methods.push(['PayBox',()=>appPane(t('PayBox'),p.payboxUrl,'#145cc5')]);
   if(p.bank)methods.push(['Bank',bankPane]);
   function appPane(name,url,color){
     const f=document.createDocumentFragment();
-    f.append(stepsList(url?['Tap the button below to open '+name+'.','Pay '+ils(amount)+'.','Write '+ref+' in the note.']:['Open the '+name+' app.','Send '+ils(amount)+' to the number below.','Write '+ref+' in the note.']));
-    if(p.phone)f.append(copyRow('Phone number',p.phone,fmtPhone(p.phone)));
-    f.append(copyRow('Amount',amount,ils(amount)),copyRow('Note',ref));
-    if(url)f.append(appLink(url,'Open '+name,color));
+    f.append(stepsList(url?t('appStepsUrl',name,ils(amount),ref):t('appSteps',name,ils(amount),ref)));
+    if(p.phone)f.append(copyRow(t('phoneNumber'),p.phone,fmtPhone(p.phone)));
+    f.append(copyRow(t('amount'),amount,ils(amount)),copyRow(t('note'),ref));
+    if(url)f.append(appLink(url,t('open',name),color));
     return f;
   }
   function bankPane(){
     const b=p.bank,f=document.createDocumentFragment();
-    f.append(stepsList(['In your bank app, add a new transfer.','Copy in the details below.']));
-    for(const [k,v] of [['Account holder',b.holder],['Bank',b.name],['Bank code',b.code],['Branch',b.branch],['Account number',b.account],['Amount',amount],['Reference',ref]])if(v)f.append(copyRow(k,v,k==='Amount'?ils(v):v));
-    const all=document.createElement('button');all.type='button';all.className='copy';all.style.width='100%';all.style.padding='12px';all.textContent='Copy all details';
-    all.onclick=()=>{copy(all,['Account holder: '+b.holder,'Bank: '+b.name,'Bank code: '+b.code,'Branch: '+b.branch,'Account: '+b.account,'Amount: '+ils(amount),'Reference: '+ref].join('\n'));setTimeout(()=>all.textContent='Copy all details',1700)};
+    f.append(stepsList(t('bankSteps')));
+    for(const [k,v] of [['holder',b.holder],['bank',b.name],['bankCode',b.code],['branch',b.branch],['account',b.account],['amount',amount],['reference',ref]])if(v)f.append(copyRow(t(k),v,k==='amount'?ils(v):v));
+    const all=document.createElement('button');all.type='button';all.className='copy';all.style.width='100%';all.style.padding='12px';all.textContent=t('copyAll');
+    all.onclick=()=>copy(all,[t('holder')+': '+b.holder,t('bank')+': '+b.name,t('bankCode')+': '+b.code,t('branch')+': '+b.branch,t('account')+': '+b.account,t('amount')+': '+ils(amount),t('reference')+': '+ref].join('\n'));
     f.append(all);return f;
   }
-  const tabs=$('tabs');tabs.replaceChildren();tabs.style.gridTemplateColumns='repeat('+methods.length+',1fr)';
-  methods.forEach(([label,build],i)=>{const b=document.createElement('button');b.type='button';b.role='tab';b.textContent=label;b.onclick=()=>{for(const x of tabs.children)x.setAttribute('aria-selected','false');b.setAttribute('aria-selected','true');$('payBody').replaceChildren(build())};tabs.append(b);if(i===0)b.click()});
-  render();window.scrollTo({top:0,behavior:'smooth'});
-  try{sessionStorage.setItem('zeffs-done',JSON.stringify({...res,name:first,batch:res.batch||state.batch}))}catch{}
+  const tabs=$('tabs'),prev=[...tabs.children].findIndex(x=>x.getAttribute('aria-selected')==='true');
+  tabs.replaceChildren();tabs.style.gridTemplateColumns='repeat('+methods.length+',1fr)';
+  methods.forEach(([key,build],i)=>{const b=document.createElement('button');b.type='button';b.role='tab';b.textContent=t(key);b.onclick=()=>{for(const x of tabs.children)x.setAttribute('aria-selected','false');b.setAttribute('aria-selected','true');$('payBody').replaceChildren(build())};tabs.append(b)});
+  const pick=relang&&prev>=0&&prev<methods.length?prev:0;if(tabs.children[pick])tabs.children[pick].click();
+  render();
+  if(!relang){window.scrollTo({top:0,behavior:'smooth'});try{sessionStorage.setItem('zeffs-done',JSON.stringify({...res,name:first,batch:res.batch||state.batch}))}catch{}}
 }
 
 $('minus').onclick=()=>{qty--;render()};$('plus').onclick=()=>{qty++;render()};
 $('form').onsubmit=async e=>{
-  e.preventDefault();if(busy||done)return;showError('');
+  e.preventDefault();if(busy||done)return;showError(null);
   if(!pending){
     if(!state.open||qty>state.remaining)return;
-    if(hasSlots()&&!slot){showError('Please pick a time for your pizza.');return}
+    if(hasSlots()&&!slot){showError('pickTime');return}
     const name=$('name').value.trim(),phone=$('phone').value.trim();
-    if(!name){showError('Please add your name.');$('name').focus();return}
-    if(phone.replace(/\D/g,'').length<9){showError('Please add a phone number we can reach you on.');$('phone').focus();return}
+    if(!name){showError('addName');$('name').focus();return}
+    if(phone.replace(/\D/g,'').length<9){showError('addPhone');$('phone').focus();return}
     pending={name,phone,qty,slot:hasSlots()?slot:undefined,batch:state.batch,requestId:crypto.randomUUID()};
     try{sessionStorage.setItem('zeffs-pending',JSON.stringify(pending))}catch{}
   }
@@ -317,51 +431,55 @@ $('form').onsubmit=async e=>{
     const res=await call(pending);
     if(res.status)state=res.status;
     const n=pending.name;pending=null;try{sessionStorage.removeItem('zeffs-pending')}catch{}
-    if(res.ok){slot=null;showDone({...res,name:n})}else showError(res.message||'Something went wrong. Please try again.');
-  }catch{showError('We couldn’t confirm your order. Check your connection and tap “Try again”.')}
+    if(res.ok){slot=null;showDone({...res,name:n})}else if(res.message)showError(null,res.message);else showError('generic');
+  }catch{showError('noConfirm')}
   finally{busy=false;render()}
 };
-$('again').onclick=()=>{done=false;try{sessionStorage.removeItem('zeffs-done')}catch{}$('doneCard').hidden=true;qty=1;slot=null;refresh()};
+$('again').onclick=()=>{done=false;lastDone=null;try{sessionStorage.removeItem('zeffs-done')}catch{}$('doneCard').hidden=true;qty=1;slot=null;refresh()};
 
-async function refresh(){if(busy)return;try{state=await call();loaded=true;if($('error').textContent.startsWith('Couldn’t load'))showError('');render()}catch{if(!done){showError('Couldn’t load today’s pizza night. Please refresh the page.')}}}
-try{pending=JSON.parse(sessionStorage.getItem('zeffs-pending')||'null');if(pending){$('name').value=pending.name;$('phone').value=pending.phone;showError('Your last order wasn’t confirmed. Tap “Try again” to finish it.')}}catch{}
-render();
-refresh().then(()=>{try{const d=JSON.parse(sessionStorage.getItem('zeffs-done')||'null');if(d&&d.batch===state.batch&&!pending)showDone(d)}catch{}});
-setInterval(()=>{if(!done)refresh()},15000);
+async function refresh(){if(busy)return;try{state=await call();loaded=true;if(errKey==='loadFail')showError(null);render()}catch{if(!done)showError('loadFail')}}
 
 // Special requests
+let spPending=null,spBusy=false;
+function spDoneText(){
+  const v=lastSp.v,nice=fmtDate(v.date);
+  $('spDoneText').textContent=t('spDoneText',t('pizzas',v.qty),nice,v.time);
+  if(lastSp.ownerPhone){$('spWa').href='https://wa.me/972'+lastSp.ownerPhone.slice(1)+'?text='+encodeURIComponent(t('waText',lastSp.id,t('pizzas',v.qty),nice,v.time,v.name,v.phone));$('spWa').hidden=false}
+  else $('spWa').hidden=true;
+}
 (()=>{
-  for(let m=11*60;m<=23*60;m+=15){const t=String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');$('spTime').add(new Option(t,t))}
+  for(let m=11*60;m<=23*60;m+=15){const x=String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');$('spTime').add(new Option(x,x))}
   $('spTime').value='19:00';
   const today=new Date().toLocaleDateString('en-CA');$('spDate').min=today;$('spDate').value=today;
-  const spErr=t=>{$('spError').hidden=!t;$('spError').textContent=t||''};
-  let spPending=null,spBusy=false;
+  let spErrKey=null,spErrMsg='';
+  const spErr=(key,msg)=>{spErrKey=key;spErrMsg=msg||'';const s=key?t(key):srv(spErrMsg);$('spError').hidden=!s;$('spError').textContent=s||''};
+  for(const b of document.querySelectorAll('.lang button'))b.addEventListener('click',()=>spErr(spErrKey,spErrMsg));
   $('spOpen').onclick=()=>{$('spIntro').hidden=true;$('spForm').hidden=false;if(!$('spName').value)$('spName').value=$('name').value;if(!$('spPhone').value)$('spPhone').value=$('phone').value;$('spDate').focus()};
   $('spForm').onsubmit=async e=>{
-    e.preventDefault();if(spBusy)return;spErr('');
+    e.preventDefault();if(spBusy)return;spErr(null);
     const v={type:'special',date:$('spDate').value,time:$('spTime').value,qty:parseInt($('spQty').value,10),name:$('spName').value.trim(),phone:$('spPhone').value.trim()};
-    if(!v.date){spErr('Please pick a date.');return}
-    if(!(v.qty>=1&&v.qty<=200)){spErr('How many pizzas? (1 to 200)');$('spQty').focus();return}
-    if(!v.name){spErr('Please add your name.');$('spName').focus();return}
-    if(v.phone.replace(/\D/g,'').length<9){spErr('Please add a phone number we can reach you on.');$('spPhone').focus();return}
+    if(!v.date){spErr('pickDate');return}
+    if(!(v.qty>=1&&v.qty<=200)){spErr('qtyRange');$('spQty').focus();return}
+    if(!v.name){spErr('addName');$('spName').focus();return}
+    if(v.phone.replace(/\D/g,'').length<9){spErr('addPhone');$('spPhone').focus();return}
     const same=spPending&&JSON.stringify({...spPending,requestId:0})===JSON.stringify({...v,requestId:0});
     spPending=same?spPending:{...v,requestId:crypto.randomUUID()};
-    spBusy=true;$('spSubmit').disabled=true;$('spSubmit').textContent='Sending…';
+    spBusy=true;$('spSubmit').disabled=true;$('spSubmit').textContent=t('sending');
     try{
       const r=await call(spPending);
-      if(!r.ok){spErr(r.message||'Something went wrong. Please try again.');return}
-      const nice=new Date(v.date+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
-      $('spDoneText').textContent=v.qty+' pizza'+(v.qty===1?'':'s')+' · '+nice+' at '+v.time+'. We’ll get back to you on WhatsApp soon.';
-      if(r.ownerPhone){
-        const txt='Hi! Special pizza request ('+r.id+')\n'+v.qty+' pizzas · '+nice+' at '+v.time+'\n— '+v.name+', '+v.phone;
-        $('spWa').href='https://wa.me/972'+r.ownerPhone.slice(1)+'?text='+encodeURIComponent(txt);$('spWa').hidden=false;
-      }else $('spWa').hidden=true;
+      if(!r.ok){if(r.message)spErr(null,r.message);else spErr('generic');return}
+      lastSp={v,id:r.id,ownerPhone:r.ownerPhone};spDoneText();
       spPending=null;$('spForm').hidden=true;$('spDone').hidden=false;$('specialCard').scrollIntoView({block:'start',behavior:'smooth'});
-    }catch{spErr('We couldn’t send your request. Check your connection and try again.')}
-    finally{spBusy=false;$('spSubmit').disabled=false;$('spSubmit').textContent='Send request'}
+    }catch{spErr('spSendFail')}
+    finally{spBusy=false;$('spSubmit').disabled=false;$('spSubmit').textContent=t('spSubmit')}
   };
-  $('spAgain').onclick=()=>{$('spDone').hidden=true;$('spForm').hidden=false};
+  $('spAgain').onclick=()=>{$('spDone').hidden=true;$('spForm').hidden=false;lastSp=null};
 })();
+
+try{pending=JSON.parse(sessionStorage.getItem('zeffs-pending')||'null');if(pending){$('name').value=pending.name;$('phone').value=pending.phone;showError('lastPending')}}catch{}
+applyLang();
+refresh().then(()=>{try{const d=JSON.parse(sessionStorage.getItem('zeffs-done')||'null');if(d&&d.batch===state.batch&&!pending)showDone(d)}catch{}});
+setInterval(()=>{if(!done)refresh()},15000);
 </script>
 </body>
 </html>
