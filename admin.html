@@ -36,6 +36,9 @@ button{font:600 15px system-ui,sans-serif;cursor:pointer;border-radius:11px}
 .stat{background:#f6f1e6;border-radius:12px;padding:10px;text-align:center}
 .stat b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
 .stat small{color:var(--muted);font-size:12px}
+.stat .link{font-size:12px;padding:0;margin-left:2px}
+.caprow{display:flex;gap:8px;align-items:center;margin:-6px 0 14px;background:#f6f1e6;border-radius:12px;padding:10px}
+.caprow label{margin:0;flex:1;font-size:14px}.caprow input{width:90px;flex:none;padding:9px}.caprow .btn{padding:9px 14px}
 .actions{display:flex;gap:8px;flex-wrap:wrap}
 .actions .btn{flex:1}
 .filters{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
@@ -90,10 +93,11 @@ details[open] summary::after{content:"－"}
     <section class="card">
       <div class="night"><div><strong id="night">Pizza night</strong><span id="time" class="time"></span><span id="pickup"></span></div><span class="chip" id="chip"></span></div>
       <div class="stats">
-        <div class="stat"><b id="sLeft">0</b><small>left of 20</small></div>
+        <div class="stat"><b id="sLeft">0</b><small>left of <span id="sCap">20</span> <button class="link" id="capEdit" type="button">change</button></small></div>
         <div class="stat"><b id="sBooked">₪0</b><small>booked</small></div>
         <div class="stat"><b id="sPaid">₪0</b><small>received</small></div>
       </div>
+      <form class="caprow" id="capRow" hidden><label for="capInput">Pizzas for this night</label><input id="capInput" type="number" inputmode="numeric" min="1" max="200"><button class="btn">Save</button><button class="btn ghost" type="button" id="capCancel">✕</button></form>
       <div class="sched" id="sched" hidden><small>Oven schedule (pizzas booked per 15 min)</small><div class="sgrid" id="sgrid"></div></div>
       <div class="actions"><button class="btn" id="toggle"></button><button class="btn ghost" id="refresh">Refresh</button></div>
     </section>
@@ -115,6 +119,8 @@ details[open] summary::after{content:"－"}
         <form id="new">
           <label for="day">Date</label><input id="day" type="date" required>
           <div class="row2"><div><label for="from">From</label><select id="from"></select></div><div><label for="until">Until</label><select id="until"></select></div></div>
+          <label for="capacity">How many pizzas are you selling?</label>
+          <input id="capacity" type="number" inputmode="numeric" min="1" max="200" value="20" required>
           <label for="slotCap">Pizzas you can make every 15 minutes</label>
           <select id="slotCap"></select>
           <label for="pickupChoice">Pickup note (shown to everyone)</label>
@@ -132,7 +138,7 @@ details[open] summary::after{content:"－"}
 </main>
 <script>
 const $=id=>document.getElementById(id);
-let secret='',data=null,busy=false,filter='all',showOldReq=false;
+let secret='',data=null,busy=false,filter='all',showOldReq=false,capTouched=false;
 const ils=n=>'₪'+n;
 function say(text,ok){const m=$('msg');m.hidden=!text;m.textContent=text||'';m.className='msg '+(ok?'ok':'err');if(text)m.scrollIntoView({block:'nearest',behavior:'smooth'});if(ok)setTimeout(()=>{if(m.textContent===text)m.hidden=true},3500)}
 async function api(action,extra={}){
@@ -151,7 +157,8 @@ function render(){
   const sl=Array.isArray(s.slots)?s.slots:[];$('sched').hidden=!sl.length;
   $('sgrid').replaceChildren(...sl.map(x=>{const c=document.createElement('div');c.className='sc'+(x.taken>=s.slotCap?' full':x.taken?' some':'');const b=document.createElement('b');b.textContent=x.time;c.append(b,document.createTextNode(x.taken+'/'+s.slotCap));return c}));
   const live=orders.filter(o=>o.status==='CONFIRMED');
-  $('sLeft').textContent=s.remaining;$('sBooked').textContent=ils(live.reduce((a,o)=>a+o.total,0));$('sPaid').textContent=ils(live.filter(o=>o.paymentStatus==='PAID').reduce((a,o)=>a+o.total,0));
+  if(!capTouched&&s.batch)$('capacity').value=cap;
+  $('sLeft').textContent=s.remaining;$('sCap').textContent=cap;$('capEdit').hidden=!s.batch;$('sBooked').textContent=ils(live.reduce((a,o)=>a+o.total,0));$('sPaid').textContent=ils(live.filter(o=>o.paymentStatus==='PAID').reduce((a,o)=>a+o.total,0));
   $('toggle').textContent=s.open?'Close orders':'Open orders';$('toggle').className='btn'+(s.open?' red':'');$('toggle').disabled=!s.batch;
   if(!s.batch)$('newBox').open=true;
   const counts={all:orders.length,unpaid:live.filter(o=>o.paymentStatus!=='PAID').length,paid:live.filter(o=>o.paymentStatus==='PAID').length,cancelled:orders.length-live.length};
@@ -230,28 +237,35 @@ $('refresh').onclick=async()=>{if(await api('admin-list'))say('Up to date.',true
 $('toggle').onclick=async()=>{const open=!data.status.open;if(!open&&!confirm('Close orders? Customers won’t be able to order until you reopen.'))return;if(await api('set-open',{open}))say(open?'Orders are open.':'Orders are closed.',true)};
 $('logout').onclick=()=>{secret='';data=null;$('dash').hidden=true;$('loginCard').hidden=false;say('')};
 $('export').onclick=exportCsv;
+$('capEdit').onclick=()=>{$('capInput').value=data.status.capacity||20;$('capRow').hidden=false;$('capInput').focus();$('capInput').select()};
+$('capCancel').onclick=()=>{$('capRow').hidden=true};
+$('capRow').onsubmit=async e=>{e.preventDefault();const n=parseInt($('capInput').value,10);if(!(n>=1&&n<=200)){say('Pick a number from 1 to 200.');return}if(await api('set-capacity',{capacity:n})){$('capRow').hidden=true;say('This night now has '+n+' pizzas.',true)}};
 
 // New night form
 const times=[];for(let m=11*60;m<=23*60;m+=15)times.push(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));
 for(const t of times){$('from').add(new Option(t,t));$('until').add(new Option(t,t))}$('from').value='18:00';$('until').value='20:00';
-for(let n=1;n<=10;n++)$('slotCap').add(new Option(n+' pizza'+(n===1?'':'s'),n));$('slotCap').value='4';
+for(let n=1;n<=20;n++)$('slotCap').add(new Option(n+' pizza'+(n===1?'':'s'),n));$('slotCap').value='4';
 const toMin=t=>+t.slice(0,2)*60+ +t.slice(3);
-const slotSummary=()=>{const n=Math.floor((toMin($('until').value)-toMin($('from').value))/15),c=+$('slotCap').value;return n>0?n+' pickup times, every 15 min · up to '+c+' per time ('+Math.min(20,n*c)+' max total)':''};
+const capVal=()=>parseInt($('capacity').value,10);
+$('capacity').addEventListener('input',()=>{capTouched=true});
+const slotSummary=()=>{const n=Math.floor((toMin($('until').value)-toMin($('from').value))/15),c=+$('slotCap').value,t=capVal();if(!(n>0))return '';let x=t+' pizzas · '+n+' pickup times, up to '+c+' every 15 min';if(n*c<t)x+=' ⚠️ Only '+n*c+' fit in this window: allow more per 15 min or a longer window.';return x};
 const today=new Date();const thu=new Date(today);thu.setDate(today.getDate()+((4-today.getDay()+7)%7||7));
 $('day').value=thu.toLocaleDateString('en-CA');$('day').min=today.toLocaleDateString('en-CA');
 const nightText=()=>$('day').value?new Date($('day').value+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})+' · '+$('from').value+'–'+$('until').value:'';
 const pickupText=()=>$('pickupChoice').value==='custom'?$('pickupText').value.trim():$('pickupChoice').value;
 function preview(){const c=$('pickupChoice').value==='custom';$('pickupText').hidden=!c;$('pickupText').required=c;$('pv').textContent=nightText()||'Pick a date';$('pvPickup').textContent=pickupText();$('pvSlots').textContent=slotSummary();$('create').textContent=$('openNow').checked?'Start night & open orders':'Start night (closed)'}
-for(const id of ['day','from','until','slotCap','pickupChoice','pickupText','openNow'])$(id).addEventListener('input',preview);preview();
+for(const id of ['day','from','until','capacity','slotCap','pickupChoice','pickupText','openNow'])$(id).addEventListener('input',preview);preview();
 $('new').onsubmit=async e=>{
   e.preventDefault();
   if($('until').value<=$('from').value){say('The end time has to be after the start time.');return}
   if(!pickupText()){say('Write a pickup note.');return}
+  if(!(capVal()>=1&&capVal()<=200)){say('How many pizzas are you selling? (1 to 200)');$('capacity').focus();return}
+  if(+$('slotCap').value>capVal())$('slotCap').value=String(Math.min(20,capVal()));
   const had=Object.keys(data?.orders||{}).length;
   if(!confirm('Start “'+nightText()+'”?'+(had?'\n\nThe current night’s '+had+' order(s) will be deleted. A CSV copy downloads first.':'')))return;
   if(had)exportCsv();
   if(data?.status.open&&!await api('set-open',{open:false}))return;
-  if(!await api('new-batch',{night:nightText(),pickup:pickupText(),start:$('from').value,end:$('until').value,slotCap:+$('slotCap').value,confirm:true}))return;
+  if(!await api('new-batch',{night:nightText(),pickup:pickupText(),start:$('from').value,end:$('until').value,slotCap:+$('slotCap').value,capacity:capVal(),confirm:true}))return;
   if($('openNow').checked&&!await api('set-open',{open:true}))return;
   filter='all';$('newBox').open=false;render();say('New night started'+($('openNow').checked?' and orders are open.':'.'),true);
 };

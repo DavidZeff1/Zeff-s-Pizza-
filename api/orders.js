@@ -1,5 +1,5 @@
 const {randomUUID,timingSafeEqual}=require('node:crypto');
-const CAPACITY=20,PRICE=25;
+const MAX_CAPACITY=200,PRICE=25;
 const LUA=`
 local key=KEYS[1]
 local action=ARGV[1]
@@ -21,7 +21,8 @@ local function status()
   local used=0
   local bySlot={}
   for _,o in pairs(s.orders) do if o.status=='CONFIRMED' then used=used+o.qty; if o.slot then bySlot[o.slot]=(bySlot[o.slot] or 0)+o.qty end end end
-  local remaining=math.max(0,20-used)
+  local total=tonumber(s.capacity) or 20
+  local remaining=math.max(0,total-used)
   local cap=tonumber(s.slotCap) or 4
   local step=15
   local slots=nil
@@ -37,7 +38,7 @@ local function status()
     end
     if #slots==0 then slots=nil end
   end
-  return {batch=s.batch,night=s.night,pickup=s.pickup,open=s.open,remaining=remaining,capacity=20,price=25,slotCap=cap,slots=slots}
+  return {batch=s.batch,night=s.night,pickup=s.pickup,open=s.open,remaining=remaining,capacity=total,booked=used,price=25,slotCap=cap,slots=slots}
 end
 local function findSlot(st,key) if not st.slots then return nil end for _,x in ipairs(st.slots) do if x.time==key then return x end end return nil end
 local function result(t) return cjson.encode(t) end
@@ -80,7 +81,15 @@ if action=='mark-paid' then
 end
 if action=='new-batch' then
   if s.open then return fail('Close the current pizza night first.') end
-  s={batch=p.batch,night=p.night,pickup=p.pickup,start=p.start,['end']=p['end'],slotCap=p.slotCap,open=false,orders={}}
+  s={batch=p.batch,night=p.night,pickup=p.pickup,start=p.start,['end']=p['end'],slotCap=p.slotCap,capacity=p.capacity,open=false,orders={}}
+  save()
+  return admin()
+end
+if action=='set-capacity' then
+  if s.batch=='' then return fail('Create a pizza night first.') end
+  local booked=status().booked
+  if p.capacity<booked then return fail('You already have '..booked..' pizzas booked. Pick at least '..booked..'.') end
+  s.capacity=p.capacity
   save()
   return admin()
 end
@@ -163,12 +172,17 @@ module.exports=async function(req,res){
    if(p.action==='admin-list'){const data=await execute(p.action,{});data.requests=await listRequests();return res.status(200).json(data)}
    if(p.action==='request-status'||p.action==='request-delete')return updateRequest(p,res);
    if(p.action==='new-batch'){
-    const night=str(p.night,120),pickup=str(p.pickup,240),start=str(p.start,5),end=str(p.end,5),slotCap=p.slotCap;
+    const night=str(p.night,120),pickup=str(p.pickup,240),start=str(p.start,5),end=str(p.end,5),slotCap=p.slotCap,capacity=p.capacity;
     if(!night||!pickup||p.confirm!==true)return res.status(400).json({ok:false,message:'Date, pickup note and confirmation are required'});
     const hhmm=/^([01]\d|2[0-3]):[0-5]\d$/;
     if(!hhmm.test(start)||!hhmm.test(end)||end<=start)return res.status(400).json({ok:false,message:'Pick a start and end time.'});
-    if(!Number.isInteger(slotCap)||slotCap<1||slotCap>CAPACITY)return res.status(400).json({ok:false,message:'Pizzas per 15 minutes must be between 1 and 20.'});
-    return res.status(200).json(await execute(p.action,{batch:randomUUID(),night,pickup,start,end,slotCap}));
+    if(!Number.isInteger(capacity)||capacity<1||capacity>MAX_CAPACITY)return res.status(400).json({ok:false,message:'Pizzas for the night must be between 1 and '+MAX_CAPACITY+'.'});
+    if(!Number.isInteger(slotCap)||slotCap<1||slotCap>capacity)return res.status(400).json({ok:false,message:'Pizzas per 15 minutes must be between 1 and '+capacity+'.'});
+    return res.status(200).json(await execute(p.action,{batch:randomUUID(),night,pickup,start,end,slotCap,capacity}));
+   }
+   if(p.action==='set-capacity'){
+    if(!Number.isInteger(p.capacity)||p.capacity<1||p.capacity>MAX_CAPACITY)return res.status(400).json({ok:false,message:'Pick a number from 1 to '+MAX_CAPACITY+'.'});
+    return res.status(200).json(await execute(p.action,{capacity:p.capacity}));
    }
    if(p.action==='set-open'&&typeof p.open==='boolean')return res.status(200).json(await execute(p.action,{open:p.open}));
    if(p.action==='mark-paid'){
@@ -182,7 +196,7 @@ module.exports=async function(req,res){
   if(p.type==='special')return specialRequest(p,res);
   const note=str(p.note,300)||undefined;
   const name=str(p.name,80),phone=str(p.phone,30),batch=str(p.batch,80),requestId=str(p.requestId,80),qty=p.qty,slot=str(p.slot,5);
-  if(!name||!/^[+\d\s().-]+$/.test(phone)||phone.replace(/\D/g,'').length<7||phone.replace(/\D/g,'').length>15||!/^[0-9a-f-]{36}$/i.test(requestId)||!batch||!Number.isInteger(qty)||qty<1||qty>CAPACITY)return res.status(200).json({ok:false,message:'Please enter valid order details.'});
+  if(!name||!/^[+\d\s().-]+$/.test(phone)||phone.replace(/\D/g,'').length<7||phone.replace(/\D/g,'').length>15||!/^[0-9a-f-]{36}$/i.test(requestId)||!batch||!Number.isInteger(qty)||qty<1||qty>MAX_CAPACITY)return res.status(200).json({ok:false,message:'Please enter valid order details.'});
   const order=await execute('order',{name,phone,batch,requestId,qty,slot,note,orderId:'ZP-'+randomUUID().slice(0,12).toUpperCase(),createdAt:new Date().toISOString()});
   if(order.ok)order.payment=paymentDetails();
   return res.status(200).json(order);
