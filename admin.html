@@ -53,6 +53,10 @@ button{font:600 15px system-ui,sans-serif;cursor:pointer;border-radius:11px}
 .oact select{flex:1;min-width:0;padding:9px 6px}
 .oact .btn{padding:9px 14px}
 .empty{color:var(--muted);text-align:center;padding:18px 0}
+.onote{background:#fbf6ea;border-left:3px solid #d9b36a;border-radius:6px;padding:6px 10px;margin-top:8px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.tag.new{background:#fde2dc;color:#a3301d}.tag.accepted{background:var(--green-soft);color:var(--green)}.tag.declined,.tag.done{background:#eee9df;color:#7a7568}
+.newcount{background:var(--red);color:#fff;border-radius:99px;font-size:13px;padding:2px 9px;margin-left:8px;vertical-align:middle;font-family:system-ui,sans-serif}
+.oact .btn.sm{padding:8px 10px;font-size:14px}
 .row2{display:flex;gap:10px}.row2>div{flex:1}
 .sched{margin:0 0 16px}.sched small{display:block;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px}
 .sgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -94,6 +98,11 @@ details[open] summary::after{content:"－"}
       <div class="actions"><button class="btn" id="toggle"></button><button class="btn ghost" id="refresh">Refresh</button></div>
     </section>
 
+    <section class="card" id="reqCard">
+      <div class="ohead" style="margin-bottom:4px"><h2 style="margin:0">Special requests<span class="newcount" id="reqNew" hidden></span></h2><button class="link" id="reqToggle" type="button"></button></div>
+      <div id="requests"></div>
+    </section>
+
     <section class="card">
       <div class="ohead" style="margin-bottom:12px"><h2 style="margin:0">Orders</h2><button class="link" id="export">Download CSV</button></div>
       <div class="filters" id="filters"></div>
@@ -123,12 +132,12 @@ details[open] summary::after{content:"－"}
 </main>
 <script>
 const $=id=>document.getElementById(id);
-let secret='',data=null,busy=false,filter='all';
+let secret='',data=null,busy=false,filter='all',showOldReq=false;
 const ils=n=>'₪'+n;
 function say(text,ok){const m=$('msg');m.hidden=!text;m.textContent=text||'';m.className='msg '+(ok?'ok':'err');if(text)m.scrollIntoView({block:'nearest',behavior:'smooth'});if(ok)setTimeout(()=>{if(m.textContent===text)m.hidden=true},3500)}
 async function api(action,extra={}){
   if(busy)return false;busy=true;document.body.style.cursor='progress';
-  try{const r=await fetch('/api/orders',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+secret},body:JSON.stringify({action,...extra})});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.message||'Something went wrong');data=j;render();return true}
+  try{const r=await fetch('/api/orders',{method:'POST',cache:'no-store',headers:{'Content-Type':'application/json',Authorization:'Bearer '+secret},body:JSON.stringify({action,...extra})});const j=await r.json();if(!r.ok||!j.ok)throw Error(j.message||'Something went wrong');if(!j.requests&&data)j.requests=data.requests;data=j;render();return true}
   catch(e){say(e.message==='Unauthorized'?'Wrong password.':e.message);return false}
   finally{busy=false;document.body.style.cursor=''}
 }
@@ -148,6 +157,7 @@ function render(){
   const counts={all:orders.length,unpaid:live.filter(o=>o.paymentStatus!=='PAID').length,paid:live.filter(o=>o.paymentStatus==='PAID').length,cancelled:orders.length-live.length};
   $('filters').replaceChildren(...[['all','All'],['unpaid','Unpaid'],['paid','Paid'],['cancelled','Cancelled']].map(([k,l])=>{const b=document.createElement('button');b.type='button';b.textContent=l+' '+counts[k];b.setAttribute('aria-pressed',filter===k);b.onclick=()=>{filter=k;render()};return b}));
   const shown=orders.filter(o=>filter==='all'||(filter==='cancelled'?o.status!=='CONFIRMED':o.status==='CONFIRMED'&&(filter==='paid')===(o.paymentStatus==='PAID')));
+  renderRequests();
   const list=$('orders');list.replaceChildren();
   if(!shown.length){const e=document.createElement('div');e.className='empty';e.textContent=orders.length?'Nothing here.':'No orders yet.';list.append(e)}
   for(const o of shown){
@@ -164,6 +174,7 @@ function render(){
     const a=document.createElement('a');a.href='https://wa.me/'+wa;a.target='_blank';a.rel='noopener';a.textContent=o.phone;
     m.append(a,document.createTextNode(' · '+o.orderId+' · '+new Date(o.createdAt).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})));
     d.append(h,m);
+    if(o.note){const n=document.createElement('div');n.className='onote';n.textContent='💬 '+o.note;d.append(n)}
     if(!cancelled&&!paid){
       const act=document.createElement('div');act.className='oact';
       const sel=document.createElement('select');sel.setAttribute('aria-label','Payment method');sel.add(new Option('Paid via…',''));for(const k of ['BIT','PAYBOX','BANK'])sel.add(new Option(methodName[k],k));
@@ -176,9 +187,41 @@ function render(){
     list.append(d);
   }
 }
+const reqLabel={NEW:'New',ACCEPTED:'Accepted',DECLINED:'Declined',DONE:'Done'};
+function renderRequests(){
+  const all=data.requests||[],open=all.filter(r=>r.status==='NEW'||r.status==='ACCEPTED'),old=all.length-open.length;
+  const nNew=all.filter(r=>r.status==='NEW').length;$('reqNew').hidden=!nNew;$('reqNew').textContent=nNew+' new';
+  $('reqToggle').hidden=!old;$('reqToggle').textContent=showOldReq?'Hide finished':'Show finished ('+old+')';
+  const shown=(showOldReq?all:open).slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+  const list=$('requests');list.replaceChildren();
+  if(!shown.length){const e=document.createElement('div');e.className='empty';e.textContent='No requests right now.';list.append(e);return}
+  for(const r of shown){
+    const d=document.createElement('div');d.className='order';
+    const h=document.createElement('div');h.className='ohead';
+    const t=document.createElement('strong');
+    const when=new Date(r.date+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' '+r.time;
+    const st=document.createElement('span');st.className='slottag';st.textContent=when;t.append(st,document.createTextNode(r.name+' · '+r.qty+' 🍕'));
+    const tag=document.createElement('span');tag.className='tag '+r.status.toLowerCase();tag.textContent=reqLabel[r.status]||r.status;
+    h.append(t,tag);
+    const m=document.createElement('div');m.className='ometa';
+    const digits=r.phone.replace(/\D/g,''),wa=digits.startsWith('0')?'972'+digits.slice(1):digits;
+    const a=document.createElement('a');a.href='https://wa.me/'+wa+'?text='+encodeURIComponent('Hi '+r.name.split(' ')[0]+'! About your pizza request for '+when+' ('+r.qty+' pizzas): ');a.target='_blank';a.rel='noopener';a.textContent=r.phone+' 💬';
+    m.append(a,document.createTextNode(' · '+r.id+' · sent '+new Date(r.createdAt).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})));
+    d.append(h,m);
+    if(r.message){const n=document.createElement('div');n.className='onote';n.textContent=r.message;d.append(n)}
+    const act=document.createElement('div');act.className='oact';
+    const btn=(label,cls,fn)=>{const b=document.createElement('button');b.className='btn sm '+cls;b.textContent=label;b.onclick=fn;act.append(b)};
+    const set=status=>async()=>{if(await api('request-status',{requestId:r.requestId,status}))say('Marked as '+reqLabel[status].toLowerCase()+'.',true)};
+    if(r.status==='NEW'){btn('Accept','',set('ACCEPTED'));btn('Decline','ghost',set('DECLINED'))}
+    else if(r.status==='ACCEPTED'){btn('Mark done','',set('DONE'));btn('Decline','ghost',set('DECLINED'))}
+    else{btn('Reopen','ghost',set('NEW'));btn('Delete','ghost',async()=>{if(confirm('Delete '+r.name+'’s request for good?')&&await api('request-delete',{requestId:r.requestId}))say('Request deleted.',true)})}
+    d.append(act);list.append(d);
+  }
+}
+$('reqToggle').onclick=()=>{showOldReq=!showOldReq;renderRequests()};
 function exportCsv(){
   if(!data)return;const cell=v=>{let s=String(v??'');if(/^[\s]*[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
-  const cols=['slot','orderId','name','phone','qty','total','status','paymentStatus','paymentMethod','paidAt','createdAt'];
+  const cols=['slot','orderId','name','phone','qty','total','note','status','paymentStatus','paymentMethod','paidAt','createdAt'];
   const csv=[cols.join(','),...Object.values(data.orders||{}).map(o=>cols.map(k=>cell(o[k])).join(','))].join('\r\n');
   const u=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='rheas-orders-'+new Date().toISOString().slice(0,10)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
 }

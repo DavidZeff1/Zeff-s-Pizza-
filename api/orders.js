@@ -62,7 +62,7 @@ if action=='order' then
     if p.qty>x.left then return fail('That time just filled up. Please pick another time.') end
     slot=x.time;slotUntil=x['until']
   end
-  s.orders[p.requestId]={name=p.name,phone=p.phone,qty=p.qty,total=p.qty*25,status='CONFIRMED',paymentStatus='UNPAID',orderId=p.orderId,createdAt=p.createdAt,slot=slot,slotUntil=slotUntil}
+  s.orders[p.requestId]={name=p.name,phone=p.phone,qty=p.qty,total=p.qty*25,status='CONFIRMED',paymentStatus='UNPAID',orderId=p.orderId,createdAt=p.createdAt,slot=slot,slotUntil=slotUntil,note=p.note}
   save()
   return result({ok=true,orderId=p.orderId,qty=p.qty,total=p.qty*25,slot=slot,slotUntil=slotUntil,status=status()})
 end
@@ -115,6 +115,42 @@ async function execute(action,payload){
  if(!res.ok)throw Error('Database unavailable');
  const data=await res.json();if(data.error||typeof data.result!=='string')throw Error('Database error');return JSON.parse(data.result);
 }
+const REQ_KEY='zeffs:pizza:production:requests',REQ_STATUSES=['NEW','ACCEPTED','DECLINED','DONE'];
+async function redis(...cmd){
+ const url=process.env.UPSTASH_REDIS_REST_URL,token=process.env.UPSTASH_REDIS_REST_TOKEN;
+ if(!url||!token)throw Error('Database not configured');
+ const res=await fetch(url.replace(/\/$/,''),{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(cmd.map(String)),signal:AbortSignal.timeout(8000)});
+ if(!res.ok)throw Error('Database unavailable');
+ const data=await res.json();if(data.error)throw Error('Database error');return data.result;
+}
+async function listRequests(){
+ const flat=await redis('HGETALL',REQ_KEY)||[];const out=[];
+ for(let i=1;i<flat.length;i+=2){try{out.push(JSON.parse(flat[i]))}catch{}}
+ return out.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+}
+async function specialRequest(p,res){
+ const name=str(p.name,80),phone=str(p.phone,30),date=str(p.date,10),time=str(p.time,5),message=str(p.message,1000),requestId=str(p.requestId,80),qty=p.qty;
+ const digits=phone.replace(/\D/g,'');
+ if(!name||!/^[+\d\s().-]+$/.test(phone)||digits.length<7||digits.length>15)return res.status(200).json({ok:false,message:'Please add your name and a phone number.'});
+ if(!/^[0-9a-f-]{36}$/i.test(requestId))return res.status(200).json({ok:false,message:'Please refresh the page and try again.'});
+ if(!Number.isInteger(qty)||qty<1||qty>200)return res.status(200).json({ok:false,message:'How many pizzas? (1 to 200)'});
+ const today=new Date().toISOString().slice(0,10),max=new Date(Date.now()+366*864e5).toISOString().slice(0,10);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<today||date>max)return res.status(200).json({ok:false,message:'Please pick a date from today on.'});
+ if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return res.status(200).json({ok:false,message:'Please pick a time.'});
+ const reqObj={id:'SR-'+randomUUID().slice(0,8).toUpperCase(),requestId,name,phone,qty,date,time,message,status:'NEW',createdAt:new Date().toISOString()};
+ const existing=await redis('HGET',REQ_KEY,requestId);
+ if(existing){const e=JSON.parse(existing);return res.status(200).json({ok:true,id:e.id,ownerPhone:paymentDetails().phone})}
+ if(Number(await redis('HLEN',REQ_KEY))>=300)return res.status(200).json({ok:false,message:'We can’t take more requests online right now. Please message us on WhatsApp.'});
+ await redis('HSETNX',REQ_KEY,requestId,JSON.stringify(reqObj));
+ return res.status(200).json({ok:true,id:reqObj.id,ownerPhone:paymentDetails().phone});
+}
+async function updateRequest(p,res){
+ const requestId=str(p.requestId,80);const raw=await redis('HGET',REQ_KEY,requestId);
+ if(!raw)return res.status(404).json({ok:false,message:'Request not found.'});
+ if(p.action==='request-delete')await redis('HDEL',REQ_KEY,requestId);
+ else{const status=str(p.status,20);if(!REQ_STATUSES.includes(status))return res.status(400).json({ok:false,message:'Invalid status'});const r=JSON.parse(raw);r.status=status;await redis('HSET',REQ_KEY,requestId,JSON.stringify(r))}
+ const data=await execute('admin-list',{});data.requests=await listRequests();return res.status(200).json(data);
+}
 module.exports=async function(req,res){
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Content-Type-Options','nosniff');
  try{
@@ -124,7 +160,8 @@ module.exports=async function(req,res){
   if(!p||typeof p!=='object'||Array.isArray(p))return res.status(400).json({ok:false,message:'Invalid request'});
   if(p.action){
    if(!auth(req))return res.status(401).json({ok:false,message:'Unauthorized'});
-   if(p.action==='admin-list')return res.status(200).json(await execute(p.action,{}));
+   if(p.action==='admin-list'){const data=await execute(p.action,{});data.requests=await listRequests();return res.status(200).json(data)}
+   if(p.action==='request-status'||p.action==='request-delete')return updateRequest(p,res);
    if(p.action==='new-batch'){
     const night=str(p.night,120),pickup=str(p.pickup,240),start=str(p.start,5),end=str(p.end,5),slotCap=p.slotCap;
     if(!night||!pickup||p.confirm!==true)return res.status(400).json({ok:false,message:'Date, pickup note and confirmation are required'});
@@ -142,9 +179,11 @@ module.exports=async function(req,res){
    if(p.action==='cancel')return res.status(200).json(await execute(p.action,{batch:str(p.batch,80),orderId:str(p.orderId,80)}));
    return res.status(400).json({ok:false,message:'Invalid admin action'});
   }
+  if(p.type==='special')return specialRequest(p,res);
+  const note=str(p.note,300)||undefined;
   const name=str(p.name,80),phone=str(p.phone,30),batch=str(p.batch,80),requestId=str(p.requestId,80),qty=p.qty,slot=str(p.slot,5);
   if(!name||!/^[+\d\s().-]+$/.test(phone)||phone.replace(/\D/g,'').length<7||phone.replace(/\D/g,'').length>15||!/^[0-9a-f-]{36}$/i.test(requestId)||!batch||!Number.isInteger(qty)||qty<1||qty>CAPACITY)return res.status(200).json({ok:false,message:'Please enter valid order details.'});
-  const order=await execute('order',{name,phone,batch,requestId,qty,slot,orderId:'ZP-'+randomUUID().slice(0,12).toUpperCase(),createdAt:new Date().toISOString()});
+  const order=await execute('order',{name,phone,batch,requestId,qty,slot,note,orderId:'ZP-'+randomUUID().slice(0,12).toUpperCase(),createdAt:new Date().toISOString()});
   if(order.ok)order.payment=paymentDetails();
   return res.status(200).json(order);
  }catch{return res.status(503).json({ok:false,message:'Ordering service unavailable. Please retry.'})}

@@ -90,6 +90,15 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-app
 .slotnote{font-size:14px;margin:10px 0 0;color:var(--muted)}
 .slotnote strong{color:var(--green)}
 .startbox{background:var(--green-soft);color:var(--green);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:15px;font-weight:600}
+.field textarea,.field select{width:100%;font:inherit;font-size:17px;padding:14px;border:1.5px solid #ddd4c2;border-radius:12px;background:#fff;color:var(--ink)}
+.field textarea{min-height:96px;resize:vertical}
+.field textarea:focus,.field select:focus{outline:none;border-color:var(--green);box-shadow:0 0 0 3px #2f6b3a22}
+.field .opt{font-weight:400;color:var(--muted)}
+.two{display:flex;gap:10px}.two>.field{flex:1;min-width:0}
+.special h2{font:700 21px Georgia,serif;margin:0 0 4px}
+.special>p{color:var(--muted);margin:0;font-size:15px}
+.ghostbtn{width:100%;margin-top:16px;border:1.5px solid var(--green);background:#fff;color:var(--green);border-radius:14px;min-height:50px;font:700 16px system-ui,sans-serif;cursor:pointer}
+.wa{display:flex;justify-content:center;align-items:center;gap:8px;text-decoration:none;background:#1f8f4e;color:#fff;font-weight:700;border-radius:14px;min-height:52px;margin-top:14px}
 footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 0}
 [hidden]{display:none!important}
 </style>
@@ -122,6 +131,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 0}
       </div>
       <div class="field"><label for="name">Your name</label><input id="name" autocomplete="name" maxlength="80" placeholder="e.g. Dana Cohen" required></div>
       <div class="field"><label for="phone">Phone (WhatsApp)</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="050-123-4567" required></div>
+      <div class="field"><label for="note">Any requests? <span class="opt">(optional)</span></label><input id="note" maxlength="300" placeholder="e.g. extra basil, cut into slices"></div>
       <div id="error" class="alert" role="alert" hidden></div>
       <button class="cta" id="submit" type="submit" disabled><span id="ctaText">Reserve</span><span id="ctaTotal">₪25</span></button>
       <p class="hint">No payment now. You’ll pay after reserving.</p>
@@ -152,6 +162,36 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 0}
       <p class="note">We confirm every payment by hand. Already paid? No need to pay again.</p>
     </div>
     <button class="again" id="again" type="button">Make another order</button>
+  </section>
+
+  <!-- Special order -->
+  <section class="card special" id="specialCard">
+    <div id="spIntro">
+      <h2>🎉 Need a bigger order?</h2>
+      <p>Party, a big batch, or a different day or time? Tell us what you need and we’ll get back to you.</p>
+      <button class="ghostbtn" id="spOpen" type="button">Make a special request</button>
+    </div>
+    <form id="spForm" novalidate hidden>
+      <h2>🎉 Special request</h2>
+      <div class="two">
+        <div class="field"><label for="spDate">Date</label><input id="spDate" type="date" required></div>
+        <div class="field"><label for="spTime">Time</label><select id="spTime"></select></div>
+      </div>
+      <div class="field"><label for="spQty">How many pizzas?</label><input id="spQty" type="number" inputmode="numeric" min="1" max="200" value="10"></div>
+      <div class="field"><label for="spMsg">Your request</label><textarea id="spMsg" maxlength="1000" placeholder="e.g. Birthday party, 6 Margherita + 4 without basil, can you deliver?"></textarea></div>
+      <div class="field"><label for="spName">Your name</label><input id="spName" autocomplete="name" maxlength="80" placeholder="e.g. Dana Cohen"></div>
+      <div class="field"><label for="spPhone">Phone (WhatsApp)</label><input id="spPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="050-123-4567"></div>
+      <div id="spError" class="alert" role="alert" hidden></div>
+      <button class="cta center" id="spSubmit" type="submit">Send request</button>
+      <p class="hint">Nothing to pay now. We’ll confirm the details and price with you.</p>
+    </form>
+    <div id="spDone" class="done" hidden>
+      <div class="check" aria-hidden="true">✓</div>
+      <h2>Request sent!</h2>
+      <p id="spDoneText"></p>
+      <a class="wa" id="spWa" target="_blank" rel="noopener noreferrer" hidden>💬 Also send it on WhatsApp</a>
+      <button class="again" id="spAgain" type="button">Send another request</button>
+    </div>
   </section>
 
   <footer>Made in small batches, with love (and a very good girl) 🐶🍕</footer>
@@ -208,7 +248,7 @@ function render(){
   $('qty').textContent=q;$('price').textContent=ils(state.price);
   $('minus').disabled=busy||!!pending||q<=1;$('plus').disabled=busy||!!pending||q>=maxQ;
   renderSlots(q);
-  $('name').disabled=$('phone').disabled=busy||!!pending;
+  $('name').disabled=$('phone').disabled=$('note').disabled=busy||!!pending;
   $('submit').disabled=busy||(!pending&&(!open||(hasSlots()&&!slot)));
   $('ctaText').textContent=busy?'Reserving…':pending?'Try again':'Reserve '+q+' pizza'+(q===1?'':'s');
   $('ctaTotal').textContent=ils(q*state.price);
@@ -270,7 +310,7 @@ $('form').onsubmit=async e=>{
     const name=$('name').value.trim(),phone=$('phone').value.trim();
     if(!name){showError('Please add your name.');$('name').focus();return}
     if(phone.replace(/\D/g,'').length<9){showError('Please add a phone number we can reach you on.');$('phone').focus();return}
-    pending={name,phone,qty,slot:hasSlots()?slot:undefined,batch:state.batch,requestId:crypto.randomUUID()};
+    pending={name,phone,qty,note:$('note').value.trim()||undefined,slot:hasSlots()?slot:undefined,batch:state.batch,requestId:crypto.randomUUID()};
     try{sessionStorage.setItem('zeffs-pending',JSON.stringify(pending))}catch{}
   }
   busy=true;render();
@@ -285,10 +325,44 @@ $('form').onsubmit=async e=>{
 $('again').onclick=()=>{done=false;try{sessionStorage.removeItem('zeffs-done')}catch{}$('doneCard').hidden=true;qty=1;slot=null;refresh()};
 
 async function refresh(){if(busy)return;try{state=await call();loaded=true;if($('error').textContent.startsWith('Couldn’t load'))showError('');render()}catch{if(!done){showError('Couldn’t load today’s pizza night. Please refresh the page.')}}}
-try{pending=JSON.parse(sessionStorage.getItem('zeffs-pending')||'null');if(pending){$('name').value=pending.name;$('phone').value=pending.phone;showError('Your last order wasn’t confirmed. Tap “Try again” to finish it.')}}catch{}
+try{pending=JSON.parse(sessionStorage.getItem('zeffs-pending')||'null');if(pending){$('name').value=pending.name;$('phone').value=pending.phone;$('note').value=pending.note||'';showError('Your last order wasn’t confirmed. Tap “Try again” to finish it.')}}catch{}
 render();
 refresh().then(()=>{try{const d=JSON.parse(sessionStorage.getItem('zeffs-done')||'null');if(d&&d.batch===state.batch&&!pending)showDone(d)}catch{}});
 setInterval(()=>{if(!done)refresh()},15000);
+
+// Special requests
+(()=>{
+  for(let m=11*60;m<=23*60;m+=15){const t=String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');$('spTime').add(new Option(t,t))}
+  $('spTime').value='19:00';
+  const today=new Date().toLocaleDateString('en-CA');$('spDate').min=today;$('spDate').value=today;
+  const spErr=t=>{$('spError').hidden=!t;$('spError').textContent=t||''};
+  let spPending=null,spBusy=false;
+  $('spOpen').onclick=()=>{$('spIntro').hidden=true;$('spForm').hidden=false;if(!$('spName').value)$('spName').value=$('name').value;if(!$('spPhone').value)$('spPhone').value=$('phone').value;$('spDate').focus()};
+  $('spForm').onsubmit=async e=>{
+    e.preventDefault();if(spBusy)return;spErr('');
+    const v={type:'special',date:$('spDate').value,time:$('spTime').value,qty:parseInt($('spQty').value,10),message:$('spMsg').value.trim(),name:$('spName').value.trim(),phone:$('spPhone').value.trim()};
+    if(!v.date){spErr('Please pick a date.');return}
+    if(!(v.qty>=1&&v.qty<=200)){spErr('How many pizzas? (1 to 200)');$('spQty').focus();return}
+    if(!v.name){spErr('Please add your name.');$('spName').focus();return}
+    if(v.phone.replace(/\D/g,'').length<9){spErr('Please add a phone number we can reach you on.');$('spPhone').focus();return}
+    const same=spPending&&JSON.stringify({...spPending,requestId:0})===JSON.stringify({...v,requestId:0});
+    spPending=same?spPending:{...v,requestId:crypto.randomUUID()};
+    spBusy=true;$('spSubmit').disabled=true;$('spSubmit').textContent='Sending…';
+    try{
+      const r=await call(spPending);
+      if(!r.ok){spErr(r.message||'Something went wrong. Please try again.');return}
+      const nice=new Date(v.date+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+      $('spDoneText').textContent=v.qty+' pizza'+(v.qty===1?'':'s')+' · '+nice+' at '+v.time+'. We’ll get back to you on WhatsApp soon.';
+      if(r.ownerPhone){
+        const txt='Hi! Special pizza request ('+r.id+')\n'+v.qty+' pizzas · '+nice+' at '+v.time+(v.message?'\n'+v.message:'')+'\n— '+v.name+', '+v.phone;
+        $('spWa').href='https://wa.me/972'+r.ownerPhone.slice(1)+'?text='+encodeURIComponent(txt);$('spWa').hidden=false;
+      }else $('spWa').hidden=true;
+      spPending=null;$('spForm').hidden=true;$('spDone').hidden=false;$('specialCard').scrollIntoView({block:'start',behavior:'smooth'});
+    }catch{spErr('We couldn’t send your request. Check your connection and try again.')}
+    finally{spBusy=false;$('spSubmit').disabled=false;$('spSubmit').textContent='Send request'}
+  };
+  $('spAgain').onclick=()=>{$('spDone').hidden=true;$('spForm').hidden=false;$('spMsg').value=''};
+})();
 </script>
 </body>
 </html>
