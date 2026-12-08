@@ -26,11 +26,22 @@ if action=='order' then
   end
   if not s.open then return fail('Orders are currently closed.') end
   if p.qty>status().remaining then return fail('Not enough pizzas remaining. Please adjust your quantity.') end
-  s.orders[p.requestId]={name=p.name,phone=p.phone,qty=p.qty,total=p.qty*25,status='CONFIRMED',orderId=p.orderId,createdAt=p.createdAt}
+  s.orders[p.requestId]={name=p.name,phone=p.phone,qty=p.qty,total=p.qty*25,status='CONFIRMED',paymentStatus='UNPAID',orderId=p.orderId,createdAt=p.createdAt}
   save()
   return result({ok=true,orderId=p.orderId,qty=p.qty,total=p.qty*25,status=status()})
 end
 if action=='admin-list' then return admin() end
+if action=='mark-paid' then
+  if p.batch~=s.batch then return fail('The pizza night changed.') end
+  for _,o in pairs(s.orders) do
+    if o.orderId==p.orderId then
+      if o.status~='CONFIRMED' then return fail('Order is not active.') end
+      if o.paymentStatus=='PAID' then return admin() end
+      o.paymentStatus='PAID';o.paymentMethod=p.method;o.paidAt=p.paidAt;save();return admin()
+    end
+  end
+  return fail('Order not found.')
+end
 if action=='new-batch' then
   if s.open then return fail('Close the current pizza night first.') end
   s={batch=p.batch,night=p.night,pickup=p.pickup,open=false,orders={}}
@@ -46,13 +57,18 @@ end
 if action=='cancel' then
   if p.batch~=s.batch then return fail('The pizza night changed.') end
   for _,o in pairs(s.orders) do
-    if o.orderId==p.orderId then o.status='CANCELLED';save();return admin() end
+    if o.orderId==p.orderId then if o.paymentStatus=='PAID' then return fail('Paid orders require separate refund handling; cancellation is blocked.') end; o.status='CANCELLED';save();return admin() end
   end
   return fail('Order not found.')
 end
 return fail('Invalid action.')
 `;
 function str(x,max){return typeof x==='string'?x.trim().slice(0,max):''}
+function paymentDetails(){
+ const phone=(process.env.PAYMENT_PHONE||'').replace(/[-\s]/g,'');
+ function valid(raw){try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null}catch{return null}}
+ return {phone:/^05\d{8}$/.test(phone)?phone:null,bitUrl:valid(process.env.BIT_PAYMENT_URL),payboxUrl:valid(process.env.PAYBOX_PAYMENT_URL)}
+}
 function auth(req){const expected=process.env.ADMIN_PASSWORD;if(!expected||expected.length<16)return false;const supplied=req.headers.authorization||'';const a=Buffer.from(supplied),b=Buffer.from('Bearer '+expected);return a.length===b.length&&timingSafeEqual(a,b)}
 async function execute(action,payload){
  const url=process.env.UPSTASH_REDIS_REST_URL,token=process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -77,11 +93,18 @@ module.exports=async function(req,res){
     return res.status(200).json(await execute(p.action,{batch:randomUUID(),night,pickup}));
    }
    if(p.action==='set-open'&&typeof p.open==='boolean')return res.status(200).json(await execute(p.action,{open:p.open}));
+   if(p.action==='mark-paid'){
+    const method=str(p.method,20);
+    if(!['BIT','PAYBOX','CASH'].includes(method)||p.confirm!==true)return res.status(400).json({ok:false,message:'Confirm receipt of the actual payment first.'});
+    return res.status(200).json(await execute(p.action,{batch:str(p.batch,80),orderId:str(p.orderId,80),method,paidAt:new Date().toISOString()}));
+   }
    if(p.action==='cancel')return res.status(200).json(await execute(p.action,{batch:str(p.batch,80),orderId:str(p.orderId,80)}));
    return res.status(400).json({ok:false,message:'Invalid admin action'});
   }
   const name=str(p.name,80),phone=str(p.phone,30),batch=str(p.batch,80),requestId=str(p.requestId,80),qty=p.qty;
   if(!name||!/^[+\d\s().-]+$/.test(phone)||phone.replace(/\D/g,'').length<7||phone.replace(/\D/g,'').length>15||!/^[0-9a-f-]{36}$/i.test(requestId)||!batch||!Number.isInteger(qty)||qty<1||qty>CAPACITY)return res.status(200).json({ok:false,message:'Please enter valid order details.'});
-  return res.status(200).json(await execute('order',{name,phone,batch,requestId,qty,orderId:'ZP-'+randomUUID().slice(0,12).toUpperCase(),createdAt:new Date().toISOString()}));
+  const order=await execute('order',{name,phone,batch,requestId,qty,orderId:'ZP-'+randomUUID().slice(0,12).toUpperCase(),createdAt:new Date().toISOString()});
+  if(order.ok)order.payment=paymentDetails();
+  return res.status(200).json(order);
  }catch{return res.status(503).json({ok:false,message:'Ordering service unavailable. Please retry.'})}
 };
