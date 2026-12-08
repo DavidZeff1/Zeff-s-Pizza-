@@ -63,9 +63,12 @@ if action=='order' then
     if p.qty>x.left then return fail('That time just filled up. Please pick another time.') end
     slot=x.time;slotUntil=x['until']
   end
-  s.orders[p.requestId]={name=p.name,phone=p.phone,qty=p.qty,total=p.qty*25,status='CONFIRMED',paymentStatus='UNPAID',orderId=p.orderId,createdAt=p.createdAt,slot=slot,slotUntil=slotUntil,note=p.note}
+  local count=0
+  for _ in pairs(s.orders) do count=count+1 end
+  local orderId='#'..(count+1)
+  s.orders[p.requestId]={name=p.name,phone=p.phone,qty=p.qty,total=p.qty*25,status='CONFIRMED',paymentStatus='UNPAID',orderId=orderId,createdAt=p.createdAt,slot=slot,slotUntil=slotUntil,note=p.note}
   save()
-  return result({ok=true,orderId=p.orderId,qty=p.qty,total=p.qty*25,slot=slot,slotUntil=slotUntil,status=status()})
+  return result({ok=true,orderId=orderId,qty=p.qty,total=p.qty*25,slot=slot,slotUntil=slotUntil,status=status()})
 end
 if action=='admin-list' then return admin() end
 if action=='mark-paid' then
@@ -146,10 +149,11 @@ async function specialRequest(p,res){
  const today=new Date().toISOString().slice(0,10),max=new Date(Date.now()+366*864e5).toISOString().slice(0,10);
  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<today||date>max)return res.status(200).json({ok:false,message:'Please pick a date from today on.'});
  if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return res.status(200).json({ok:false,message:'Please pick a time.'});
- const reqObj={id:'SR-'+randomUUID().slice(0,8).toUpperCase(),requestId,name,phone,qty,date,time,message,status:'NEW',createdAt:new Date().toISOString()};
+ const reqObj={id:'',requestId,name,phone,qty,date,time,message,status:'NEW',createdAt:new Date().toISOString()};
  const existing=await redis('HGET',REQ_KEY,requestId);
  if(existing){const e=JSON.parse(existing);return res.status(200).json({ok:true,id:e.id,ownerPhone:paymentDetails().phone})}
  if(Number(await redis('HLEN',REQ_KEY))>=300)return res.status(200).json({ok:false,message:'We can’t take more requests online right now. Please message us on WhatsApp.'});
+ reqObj.id='R'+await redis('INCR',REQ_KEY+':seq');
  await redis('HSETNX',REQ_KEY,requestId,JSON.stringify(reqObj));
  return res.status(200).json({ok:true,id:reqObj.id,ownerPhone:paymentDetails().phone});
 }
@@ -197,7 +201,7 @@ module.exports=async function(req,res){
   const note=str(p.note,300)||undefined;
   const name=str(p.name,80),phone=str(p.phone,30),batch=str(p.batch,80),requestId=str(p.requestId,80),qty=p.qty,slot=str(p.slot,5);
   if(!name||!/^[+\d\s().-]+$/.test(phone)||phone.replace(/\D/g,'').length<7||phone.replace(/\D/g,'').length>15||!/^[0-9a-f-]{36}$/i.test(requestId)||!batch||!Number.isInteger(qty)||qty<1||qty>MAX_CAPACITY)return res.status(200).json({ok:false,message:'Please enter valid order details.'});
-  const order=await execute('order',{name,phone,batch,requestId,qty,slot,note,orderId:'ZP-'+randomUUID().slice(0,12).toUpperCase(),createdAt:new Date().toISOString()});
+  const order=await execute('order',{name,phone,batch,requestId,qty,slot,note,createdAt:new Date().toISOString()});
   if(order.ok)order.payment=paymentDetails();
   return res.status(200).json(order);
  }catch{return res.status(503).json({ok:false,message:'Ordering service unavailable. Please retry.'})}
