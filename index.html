@@ -131,7 +131,6 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 0}
       </div>
       <div class="field"><label for="name">Your name</label><input id="name" autocomplete="name" maxlength="80" placeholder="e.g. Dana Cohen" required></div>
       <div class="field"><label for="phone">Phone (WhatsApp)</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="050-123-4567" required></div>
-      <div class="field"><label for="note">Any requests? <span class="opt">(optional)</span></label><input id="note" maxlength="300" placeholder="e.g. extra basil, cut into slices"></div>
       <div id="error" class="alert" role="alert" hidden></div>
       <button class="cta" id="submit" type="submit" disabled><span id="ctaText">Reserve</span><span id="ctaTotal">₪25</span></button>
       <p class="hint">No payment now. You’ll pay after reserving.</p>
@@ -248,7 +247,7 @@ function render(){
   $('qty').textContent=q;$('price').textContent=ils(state.price);
   $('minus').disabled=busy||!!pending||q<=1;$('plus').disabled=busy||!!pending||q>=maxQ;
   renderSlots(q);
-  $('name').disabled=$('phone').disabled=$('note').disabled=busy||!!pending;
+  $('name').disabled=$('phone').disabled=busy||!!pending;
   $('submit').disabled=busy||(!pending&&(!open||(hasSlots()&&!slot)));
   $('ctaText').textContent=busy?'Reserving…':pending?'Try again':'Reserve '+q+' pizza'+(q===1?'':'s');
   $('ctaTotal').textContent=ils(q*state.price);
@@ -310,7 +309,7 @@ $('form').onsubmit=async e=>{
     const name=$('name').value.trim(),phone=$('phone').value.trim();
     if(!name){showError('Please add your name.');$('name').focus();return}
     if(phone.replace(/\D/g,'').length<9){showError('Please add a phone number we can reach you on.');$('phone').focus();return}
-    pending={name,phone,qty,note:$('note').value.trim()||undefined,slot:hasSlots()?slot:undefined,batch:state.batch,requestId:crypto.randomUUID()};
+    pending={name,phone,qty,slot:hasSlots()?slot:undefined,batch:state.batch,requestId:crypto.randomUUID()};
     try{sessionStorage.setItem('zeffs-pending',JSON.stringify(pending))}catch{}
   }
   busy=true;render();
@@ -325,7 +324,7 @@ $('form').onsubmit=async e=>{
 $('again').onclick=()=>{done=false;try{sessionStorage.removeItem('zeffs-done')}catch{}$('doneCard').hidden=true;qty=1;slot=null;refresh()};
 
 async function refresh(){if(busy)return;try{state=await call();loaded=true;if($('error').textContent.startsWith('Couldn’t load'))showError('');render()}catch{if(!done){showError('Couldn’t load today’s pizza night. Please refresh the page.')}}}
-try{pending=JSON.parse(sessionStorage.getItem('zeffs-pending')||'null');if(pending){$('name').value=pending.name;$('phone').value=pending.phone;$('note').value=pending.note||'';showError('Your last order wasn’t confirmed. Tap “Try again” to finish it.')}}catch{}
+try{pending=JSON.parse(sessionStorage.getItem('zeffs-pending')||'null');if(pending){$('name').value=pending.name;$('phone').value=pending.phone;showError('Your last order wasn’t confirmed. Tap “Try again” to finish it.')}}catch{}
 render();
 refresh().then(()=>{try{const d=JSON.parse(sessionStorage.getItem('zeffs-done')||'null');if(d&&d.batch===state.batch&&!pending)showDone(d)}catch{}});
 setInterval(()=>{if(!done)refresh()},15000);
