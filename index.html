@@ -215,7 +215,7 @@ function renderSlots(q){
     b.disabled=busy||!!pending||!fits;
     b.setAttribute('aria-pressed',String(x.time===(pending?pending.slot:slot)));
     const t=document.createElement('b');t.textContent=x.time;
-    const sm=document.createElement('small');sm.textContent=x.left===0?'Full':fits?x.left+' left':'Only '+x.left;
+    const sm=document.createElement('small');sm.textContent=x.left===0?'Full':fits?'Available':'Too many';
     b.append(t,sm);b.setAttribute('aria-label',x.time+', '+sm.textContent);
     b.onclick=()=>{slot=x.time;showError('');render()};
     box.append(b);
@@ -223,15 +223,16 @@ function renderSlots(q){
   const cur=state.slots.find(x=>x.time===(pending?pending.slot:slot));
   const note=$('slotNote');note.replaceChildren();
   if(cur){const st=document.createElement('strong');st.textContent=startText(cur.time,cur.until);note.append(st)}
-  else note.textContent='Pick a 15-minute slot. Greyed-out times are already booked.';
+  else note.textContent=state.slots.some(x=>x.left>0&&x.left<q)?'Pick a 15-minute slot. Greyed-out times are booked or can’t fit '+q+' pizzas.':'Pick a 15-minute slot. Greyed-out times are already booked.';
 }
 function render(){
   const left=state.remaining,maxQ=maxPerOrder(),open=state.open&&left>0&&maxQ>0;
   const parts=(state.night||'Pizza night').split(' · ');$('night').textContent=parts[0];$('time').textContent=parts.slice(1).join(' · ');
   $('pickup').textContent=state.pickup||'';
   const chip=$('chip');
-  chip.className='chip'+(!loaded?' off':!state.open?' off':left===0?' off':left<=5?' low':'');
-  chip.textContent=!loaded?'Checking…':!state.open?'Orders closed':left===0?'Sold out':left+' of '+state.capacity+' pizzas left';
+  const soldOut=left===0||maxQ===0;
+  chip.className='chip'+(!loaded||!state.open||soldOut?' off':'');
+  chip.textContent=!loaded?'Checking…':!state.open?'Orders closed':soldOut?'Sold out':'Taking orders';
   if(done){$('orderCard').hidden=true;$('closedCard').hidden=true;$('doneCard').hidden=false;return}
   const showForm=open||!!pending||!loaded;
   $('orderCard').hidden=!showForm;$('closedCard').hidden=showForm;
@@ -239,7 +240,7 @@ function render(){
     const sold=state.open&&(left===0||maxQ===0);
     $('closedIcon').textContent=sold?'🔥':'🍕';
     $('closedTitle').textContent=sold?'Sold out!':'Orders are closed';
-    $('closedText').textContent=sold?'All '+state.capacity+' pizzas are taken. See you next time!':'Check back soon for the next pizza night.';
+    $('closedText').textContent=sold?'Everything’s taken for this night. See you next time!':'Check back soon for the next pizza night.';
   }
   if(!pending)qty=Math.min(Math.max(qty,1),Math.max(maxQ,1));
   const q=pending?pending.qty:qty;
