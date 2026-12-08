@@ -7,11 +7,39 @@ local p=cjson.decode(ARGV[2])
 local raw=redis.call('GET',key)
 local s=raw and cjson.decode(raw) or {batch='',night='Date to be announced',pickup='Pickup details will be confirmed.',open=false,orders={}}
 local function save() redis.call('SET',key,cjson.encode(s)) end
+local function toMin(t) local h,m=string.match(t or '','^(%d%d):(%d%d)$') if not h then return nil end return tonumber(h)*60+tonumber(m) end
+local function fmt(m) return string.format('%02d:%02d',math.floor(m/60),m%60) end
+local function window()
+  local a,b=toMin(s.start),toMin(s['end'])
+  if not a then
+    local h1,m1,h2,m2=string.match(s.night or '','(%d%d?):(%d%d)%D+(%d%d?):(%d%d)')
+    if h1 then a=tonumber(h1)*60+tonumber(m1);b=tonumber(h2)*60+tonumber(m2) end
+  end
+  return a,b
+end
 local function status()
   local used=0
-  for _,o in pairs(s.orders) do if o.status=='CONFIRMED' then used=used+o.qty end end
-  return {batch=s.batch,night=s.night,pickup=s.pickup,open=s.open,remaining=math.max(0,20-used),capacity=20,price=25}
+  local bySlot={}
+  for _,o in pairs(s.orders) do if o.status=='CONFIRMED' then used=used+o.qty; if o.slot then bySlot[o.slot]=(bySlot[o.slot] or 0)+o.qty end end end
+  local remaining=math.max(0,20-used)
+  local cap=tonumber(s.slotCap) or 4
+  local step=15
+  local slots=nil
+  local a,b=window()
+  if a and b and b>a then
+    slots={}
+    local t=a
+    while t+step<=b do
+      local key=fmt(t)
+      local taken=bySlot[key] or 0
+      table.insert(slots,{time=key,['until']=fmt(t+step),taken=taken,left=math.max(0,math.min(cap-taken,remaining))})
+      t=t+step
+    end
+    if #slots==0 then slots=nil end
+  end
+  return {batch=s.batch,night=s.night,pickup=s.pickup,open=s.open,remaining=remaining,capacity=20,price=25,slotCap=cap,slots=slots}
 end
+local function findSlot(st,key) if not st.slots then return nil end for _,x in ipairs(st.slots) do if x.time==key then return x end end return nil end
 local function result(t) return cjson.encode(t) end
 local function fail(message) return result({ok=false,message=message,status=status()}) end
 local function admin() return result({ok=true,status=status(),orders=s.orders}) end
@@ -22,13 +50,21 @@ if action=='order' then
   if old then
     if old.status~='CONFIRMED' then return fail('This order was cancelled.') end
     if old.name~=p.name or old.phone~=p.phone or old.qty~=p.qty then return fail('This request ID belongs to a different order.') end
-    return result({ok=true,orderId=old.orderId,qty=old.qty,total=old.total,status=status()})
+    return result({ok=true,orderId=old.orderId,qty=old.qty,total=old.total,slot=old.slot,slotUntil=old.slotUntil,status=status()})
   end
   if not s.open then return fail('Orders are currently closed.') end
-  if p.qty>status().remaining then return fail('Not enough pizzas remaining. Please adjust your quantity.') end
-  s.orders[p.requestId]={name=p.name,phone=p.phone,qty=p.qty,total=p.qty*25,status='CONFIRMED',paymentStatus='UNPAID',orderId=p.orderId,createdAt=p.createdAt}
+  local st=status()
+  if p.qty>st.remaining then return fail('Not enough pizzas remaining. Please adjust your quantity.') end
+  local slot,slotUntil=nil,nil
+  if st.slots then
+    local x=findSlot(st,p.slot)
+    if not x then return fail('Please pick a time.') end
+    if p.qty>x.left then return fail('That time just filled up. Please pick another time.') end
+    slot=x.time;slotUntil=x['until']
+  end
+  s.orders[p.requestId]={name=p.name,phone=p.phone,qty=p.qty,total=p.qty*25,status='CONFIRMED',paymentStatus='UNPAID',orderId=p.orderId,createdAt=p.createdAt,slot=slot,slotUntil=slotUntil}
   save()
-  return result({ok=true,orderId=p.orderId,qty=p.qty,total=p.qty*25,status=status()})
+  return result({ok=true,orderId=p.orderId,qty=p.qty,total=p.qty*25,slot=slot,slotUntil=slotUntil,status=status()})
 end
 if action=='admin-list' then return admin() end
 if action=='mark-paid' then
@@ -44,7 +80,7 @@ if action=='mark-paid' then
 end
 if action=='new-batch' then
   if s.open then return fail('Close the current pizza night first.') end
-  s={batch=p.batch,night=p.night,pickup=p.pickup,open=false,orders={}}
+  s={batch=p.batch,night=p.night,pickup=p.pickup,start=p.start,['end']=p['end'],slotCap=p.slotCap,open=false,orders={}}
   save()
   return admin()
 end
@@ -90,22 +126,25 @@ module.exports=async function(req,res){
    if(!auth(req))return res.status(401).json({ok:false,message:'Unauthorized'});
    if(p.action==='admin-list')return res.status(200).json(await execute(p.action,{}));
    if(p.action==='new-batch'){
-    const night=str(p.night,120),pickup=str(p.pickup,240);
+    const night=str(p.night,120),pickup=str(p.pickup,240),start=str(p.start,5),end=str(p.end,5),slotCap=p.slotCap;
     if(!night||!pickup||p.confirm!==true)return res.status(400).json({ok:false,message:'Date, pickup note and confirmation are required'});
-    return res.status(200).json(await execute(p.action,{batch:randomUUID(),night,pickup}));
+    const hhmm=/^([01]\d|2[0-3]):[0-5]\d$/;
+    if(!hhmm.test(start)||!hhmm.test(end)||end<=start)return res.status(400).json({ok:false,message:'Pick a start and end time.'});
+    if(!Number.isInteger(slotCap)||slotCap<1||slotCap>CAPACITY)return res.status(400).json({ok:false,message:'Pizzas per 15 minutes must be between 1 and 20.'});
+    return res.status(200).json(await execute(p.action,{batch:randomUUID(),night,pickup,start,end,slotCap}));
    }
    if(p.action==='set-open'&&typeof p.open==='boolean')return res.status(200).json(await execute(p.action,{open:p.open}));
    if(p.action==='mark-paid'){
     const method=str(p.method,20);
-    if(!['BIT','PAYBOX','CASH','BANK'].includes(method)||p.confirm!==true)return res.status(400).json({ok:false,message:'Confirm receipt of the actual payment first.'});
+    if(!['BIT','PAYBOX','BANK'].includes(method)||p.confirm!==true)return res.status(400).json({ok:false,message:'Confirm receipt of the actual payment first.'});
     return res.status(200).json(await execute(p.action,{batch:str(p.batch,80),orderId:str(p.orderId,80),method,paidAt:new Date().toISOString()}));
    }
    if(p.action==='cancel')return res.status(200).json(await execute(p.action,{batch:str(p.batch,80),orderId:str(p.orderId,80)}));
    return res.status(400).json({ok:false,message:'Invalid admin action'});
   }
-  const name=str(p.name,80),phone=str(p.phone,30),batch=str(p.batch,80),requestId=str(p.requestId,80),qty=p.qty;
+  const name=str(p.name,80),phone=str(p.phone,30),batch=str(p.batch,80),requestId=str(p.requestId,80),qty=p.qty,slot=str(p.slot,5);
   if(!name||!/^[+\d\s().-]+$/.test(phone)||phone.replace(/\D/g,'').length<7||phone.replace(/\D/g,'').length>15||!/^[0-9a-f-]{36}$/i.test(requestId)||!batch||!Number.isInteger(qty)||qty<1||qty>CAPACITY)return res.status(200).json({ok:false,message:'Please enter valid order details.'});
-  const order=await execute('order',{name,phone,batch,requestId,qty,orderId:'ZP-'+randomUUID().slice(0,12).toUpperCase(),createdAt:new Date().toISOString()});
+  const order=await execute('order',{name,phone,batch,requestId,qty,slot,orderId:'ZP-'+randomUUID().slice(0,12).toUpperCase(),createdAt:new Date().toISOString()});
   if(order.ok)order.payment=paymentDetails();
   return res.status(200).json(order);
  }catch{return res.status(503).json({ok:false,message:'Ordering service unavailable. Please retry.'})}

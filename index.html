@@ -78,6 +78,18 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-app
 .applink{display:block;text-align:center;text-decoration:none;color:#fff;font-weight:700;border-radius:12px;padding:14px;margin-top:6px}
 .note{font-size:13px;color:var(--muted);margin:14px 0 0;text-align:center}
 .again{display:block;margin:14px auto 0;background:none;border:0;color:var(--green);font:600 15px system-ui,sans-serif;text-decoration:underline;cursor:pointer}
+
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.slot{border:1.5px solid #ddd4c2;background:#fff;border-radius:12px;padding:9px 2px 7px;font:inherit;color:var(--ink);cursor:pointer;text-align:center;line-height:1.15}
+.slot b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+.slot small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.slot[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.slot[aria-pressed=true] small{color:#d9ecd5}
+.slot:disabled{background:#f2ede3;border-color:#eee6d6;color:#b3ab9b;cursor:default}
+.slot:disabled small{color:#b3ab9b}
+.slotnote{font-size:14px;margin:10px 0 0;color:var(--muted)}
+.slotnote strong{color:var(--green)}
+.startbox{background:var(--green-soft);color:var(--green);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:15px;font-weight:600}
 footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 0}
 [hidden]{display:none!important}
 </style>
@@ -104,6 +116,10 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 0}
       <div class="row" style="margin-top:20px"><span class="lbl">How many?</span>
         <div class="stepper"><button type="button" id="minus" aria-label="One less">−</button><output id="qty" aria-live="polite">1</output><button type="button" id="plus" aria-label="One more">+</button></div>
       </div>
+      <div class="field" id="slotField" hidden><span class="lbl" id="slotLbl">When do you want it?</span>
+        <div class="slots" id="slots" role="group" aria-labelledby="slotLbl"></div>
+        <p class="slotnote" id="slotNote"></p>
+      </div>
       <div class="field"><label for="name">Your name</label><input id="name" autocomplete="name" maxlength="80" placeholder="e.g. Dana Cohen" required></div>
       <div class="field"><label for="phone">Phone (WhatsApp)</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="050-123-4567" required></div>
       <div id="error" class="alert" role="alert" hidden></div>
@@ -125,6 +141,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 0}
       <div class="check" aria-hidden="true">✓</div>
       <h2 id="doneTitle">You’re booked!</h2>
       <p id="doneWhen"></p>
+      <div class="startbox" id="doneStart" hidden></div>
       <div class="summary"><div><b>Order</b><span id="doneRef"></span></div><div style="text-align:right"><b>To pay</b><span id="doneAmount"></span></div></div>
     </div>
     <div class="card">
@@ -141,13 +158,37 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 0}
 </main>
 <script>
 const $=id=>document.getElementById(id);
-let state={remaining:0,capacity:20,price:25,open:false,batch:''},qty=1,busy=false,done=false,pending=null,loaded=false;
+let state={remaining:0,capacity:20,price:25,open:false,batch:''},qty=1,slot=null,busy=false,done=false,pending=null,loaded=false;
 const ils=n=>'₪'+n;
 const fmtPhone=p=>/^05\d{8}$/.test(p)?p.slice(0,3)+'-'+p.slice(3,6)+'-'+p.slice(6):p;
 async function call(payload){const r=await fetch('/api/orders',{method:payload?'POST':'GET',cache:'no-store',headers:payload?{'Content-Type':'application/json'}:{},body:payload?JSON.stringify(payload):undefined});if(!r.ok)throw Error('Server unavailable');return r.json()}
 
+const hasSlots=()=>Array.isArray(state.slots)&&state.slots.length>0;
+const maxPerOrder=()=>hasSlots()?Math.max(0,...state.slots.map(x=>x.left)):state.remaining;
+const startText=(a,b)=>'We’ll start making your pizza between '+a+' and '+b+'.';
+function renderSlots(q){
+  const field=$('slotField'),box=$('slots');
+  field.hidden=!hasSlots();if(field.hidden){slot=null;return}
+  if(!pending&&slot){const x=state.slots.find(x=>x.time===slot);if(!x||x.left<q)slot=null}
+  box.replaceChildren();
+  for(const x of state.slots){
+    const b=document.createElement('button');b.type='button';b.className='slot';
+    const fits=x.left>=q;
+    b.disabled=busy||!!pending||!fits;
+    b.setAttribute('aria-pressed',String(x.time===(pending?pending.slot:slot)));
+    const t=document.createElement('b');t.textContent=x.time;
+    const sm=document.createElement('small');sm.textContent=x.left===0?'Full':fits?x.left+' left':'Only '+x.left;
+    b.append(t,sm);b.setAttribute('aria-label',x.time+', '+sm.textContent);
+    b.onclick=()=>{slot=x.time;showError('');render()};
+    box.append(b);
+  }
+  const cur=state.slots.find(x=>x.time===(pending?pending.slot:slot));
+  const note=$('slotNote');note.replaceChildren();
+  if(cur){const st=document.createElement('strong');st.textContent=startText(cur.time,cur.until);note.append(st)}
+  else note.textContent='Pick a 15-minute slot. Greyed-out times are already booked.';
+}
 function render(){
-  const left=state.remaining,open=state.open&&left>0;
+  const left=state.remaining,maxQ=maxPerOrder(),open=state.open&&left>0&&maxQ>0;
   const parts=(state.night||'Pizza night').split(' · ');$('night').textContent=parts[0];$('time').textContent=parts.slice(1).join(' · ');
   $('pickup').textContent=state.pickup||'';
   const chip=$('chip');
@@ -157,17 +198,18 @@ function render(){
   const showForm=open||!!pending||!loaded;
   $('orderCard').hidden=!showForm;$('closedCard').hidden=showForm;
   if(!showForm){
-    const sold=state.open&&left===0;
+    const sold=state.open&&(left===0||maxQ===0);
     $('closedIcon').textContent=sold?'🔥':'🍕';
     $('closedTitle').textContent=sold?'Sold out!':'Orders are closed';
     $('closedText').textContent=sold?'All '+state.capacity+' pizzas are taken. See you next time!':'Check back soon for the next pizza night.';
   }
-  if(!pending)qty=Math.min(Math.max(qty,1),Math.max(left,1));
+  if(!pending)qty=Math.min(Math.max(qty,1),Math.max(maxQ,1));
   const q=pending?pending.qty:qty;
   $('qty').textContent=q;$('price').textContent=ils(state.price);
-  $('minus').disabled=busy||!!pending||q<=1;$('plus').disabled=busy||!!pending||q>=left;
+  $('minus').disabled=busy||!!pending||q<=1;$('plus').disabled=busy||!!pending||q>=maxQ;
+  renderSlots(q);
   $('name').disabled=$('phone').disabled=busy||!!pending;
-  $('submit').disabled=busy||(!pending&&!open);
+  $('submit').disabled=busy||(!pending&&(!open||(hasSlots()&&!slot)));
   $('ctaText').textContent=busy?'Reserving…':pending?'Try again':'Reserve '+q+' pizza'+(q===1?'':'s');
   $('ctaTotal').textContent=ils(q*state.price);
 }
@@ -191,6 +233,7 @@ function showDone(res){
   const p=res.payment||{},amount=res.total,ref=res.orderId,first=(res.name||$('name').value||'').trim().split(/\s+/)[0];
   $('doneTitle').textContent=first?'You’re booked, '+first+'!':'You’re booked!';
   $('doneWhen').textContent=res.qty+' pizza'+(res.qty===1?'':'s')+' · '+(state.night||'');
+  const ds=$('doneStart');ds.hidden=!res.slot;if(res.slot)ds.textContent='🔥 '+startText(res.slot,res.slotUntil||'');
   $('doneRef').textContent=ref;$('doneAmount').textContent=ils(amount);
   const methods=[];
   if(p.phone||p.bitUrl)methods.push(['Bit',()=>appPane('Bit',p.bitUrl,'#163c68')]);
@@ -223,10 +266,11 @@ $('form').onsubmit=async e=>{
   e.preventDefault();if(busy||done)return;showError('');
   if(!pending){
     if(!state.open||qty>state.remaining)return;
+    if(hasSlots()&&!slot){showError('Please pick a time for your pizza.');return}
     const name=$('name').value.trim(),phone=$('phone').value.trim();
     if(!name){showError('Please add your name.');$('name').focus();return}
     if(phone.replace(/\D/g,'').length<9){showError('Please add a phone number we can reach you on.');$('phone').focus();return}
-    pending={name,phone,qty,batch:state.batch,requestId:crypto.randomUUID()};
+    pending={name,phone,qty,slot:hasSlots()?slot:undefined,batch:state.batch,requestId:crypto.randomUUID()};
     try{sessionStorage.setItem('zeffs-pending',JSON.stringify(pending))}catch{}
   }
   busy=true;render();
@@ -234,13 +278,13 @@ $('form').onsubmit=async e=>{
     const res=await call(pending);
     if(res.status)state=res.status;
     const n=pending.name;pending=null;try{sessionStorage.removeItem('zeffs-pending')}catch{}
-    if(res.ok)showDone({...res,name:n});else showError(res.message||'Something went wrong. Please try again.');
+    if(res.ok){slot=null;showDone({...res,name:n})}else showError(res.message||'Something went wrong. Please try again.');
   }catch{showError('We couldn’t confirm your order. Check your connection and tap “Try again”.')}
   finally{busy=false;render()}
 };
-$('again').onclick=()=>{done=false;try{sessionStorage.removeItem('zeffs-done')}catch{}$('doneCard').hidden=true;qty=1;refresh()};
+$('again').onclick=()=>{done=false;try{sessionStorage.removeItem('zeffs-done')}catch{}$('doneCard').hidden=true;qty=1;slot=null;refresh()};
 
-async function refresh(){if(busy)return;try{state=await call();loaded=true;render()}catch{if(!done){showError('Couldn’t load today’s pizza night. Please refresh the page.')}}}
+async function refresh(){if(busy)return;try{state=await call();loaded=true;if($('error').textContent.startsWith('Couldn’t load'))showError('');render()}catch{if(!done){showError('Couldn’t load today’s pizza night. Please refresh the page.')}}}
 try{pending=JSON.parse(sessionStorage.getItem('zeffs-pending')||'null');if(pending){$('name').value=pending.name;$('phone').value=pending.phone;showError('Your last order wasn’t confirmed. Tap “Try again” to finish it.')}}catch{}
 render();
 refresh().then(()=>{try{const d=JSON.parse(sessionStorage.getItem('zeffs-done')||'null');if(d&&d.batch===state.batch&&!pending)showDone(d)}catch{}});

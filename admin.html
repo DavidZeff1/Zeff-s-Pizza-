@@ -54,6 +54,12 @@ button{font:600 15px system-ui,sans-serif;cursor:pointer;border-radius:11px}
 .oact .btn{padding:9px 14px}
 .empty{color:var(--muted);text-align:center;padding:18px 0}
 .row2{display:flex;gap:10px}.row2>div{flex:1}
+.sched{margin:0 0 16px}.sched small{display:block;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:6px}
+.sgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.sc{border-radius:10px;background:#f6f1e6;padding:6px 4px;text-align:center;font-size:13px;line-height:1.2}
+.sc b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+.sc.some{background:var(--green-soft);color:var(--green)}.sc.full{background:#2f6b3a;color:#fff}
+.slottag{display:inline-block;background:var(--ink);color:#fff;border-radius:7px;padding:1px 7px;font-size:13px;margin-right:6px;font-variant-numeric:tabular-nums}
 .checkline{display:flex;gap:8px;align-items:center;font-weight:600;margin-top:14px}
 .checkline input{width:20px;height:20px;margin:0}
 .preview{background:#f6f1e6;border-radius:12px;padding:12px 14px;margin-top:14px;font-size:15px}
@@ -84,6 +90,7 @@ details[open] summary::after{content:"－"}
         <div class="stat"><b id="sBooked">₪0</b><small>booked</small></div>
         <div class="stat"><b id="sPaid">₪0</b><small>received</small></div>
       </div>
+      <div class="sched" id="sched" hidden><small>Oven schedule (pizzas booked per 15 min)</small><div class="sgrid" id="sgrid"></div></div>
       <div class="actions"><button class="btn" id="toggle"></button><button class="btn ghost" id="refresh">Refresh</button></div>
     </section>
 
@@ -99,11 +106,13 @@ details[open] summary::after{content:"－"}
         <form id="new">
           <label for="day">Date</label><input id="day" type="date" required>
           <div class="row2"><div><label for="from">From</label><select id="from"></select></div><div><label for="until">Until</label><select id="until"></select></div></div>
+          <label for="slotCap">Pizzas you can make every 15 minutes</label>
+          <select id="slotCap"></select>
           <label for="pickupChoice">Pickup note (shown to everyone)</label>
           <select id="pickupChoice"><option>Pickup details confirmed after ordering.</option><option>Pickup address sent on WhatsApp after you order.</option><option>Pickup from our garden. We'll message you when your pizza is ready.</option><option value="custom">Write my own…</option></select>
           <input id="pickupText" maxlength="240" placeholder="Your pickup note" hidden style="margin-top:8px">
           <label class="checkline"><input id="openNow" type="checkbox" checked> Open orders right away</label>
-          <div class="preview"><small>Customers will see</small><strong id="pv"></strong><div id="pvPickup"></div></div>
+          <div class="preview"><small>Customers will see</small><strong id="pv"></strong><div id="pvPickup"></div><div id="pvSlots"></div></div>
           <p class="warn">This replaces the current night and deletes its orders. A CSV of them downloads automatically first.</p>
           <button class="btn red wide" id="create">Start new night</button>
         </form>
@@ -129,7 +138,9 @@ function render(){
   $('loginCard').hidden=true;$('dash').hidden=false;
   const parts=(s.batch?s.night:'No pizza night yet').split(' · ');$('night').textContent=parts[0];$('time').textContent=parts.slice(1).join(' · ');$('pickup').textContent=s.batch?s.pickup:'Start one below.';
   $('chip').textContent=s.open?'Open':'Closed';$('chip').className='chip '+(s.open?'open':'closed');
-  const orders=Object.values(data.orders||{}).sort((a,b)=>a.createdAt.localeCompare(b.createdAt));
+  const orders=Object.values(data.orders||{}).sort((a,b)=>(a.slot||'').localeCompare(b.slot||'')||a.createdAt.localeCompare(b.createdAt));
+  const sl=Array.isArray(s.slots)?s.slots:[];$('sched').hidden=!sl.length;
+  $('sgrid').replaceChildren(...sl.map(x=>{const c=document.createElement('div');c.className='sc'+(x.taken>=s.slotCap?' full':x.taken?' some':'');const b=document.createElement('b');b.textContent=x.time;c.append(b,document.createTextNode(x.taken+'/'+s.slotCap));return c}));
   const live=orders.filter(o=>o.status==='CONFIRMED');
   $('sLeft').textContent=s.remaining;$('sBooked').textContent=ils(live.reduce((a,o)=>a+o.total,0));$('sPaid').textContent=ils(live.filter(o=>o.paymentStatus==='PAID').reduce((a,o)=>a+o.total,0));
   $('toggle').textContent=s.open?'Close orders':'Open orders';$('toggle').className='btn'+(s.open?' red':'');$('toggle').disabled=!s.batch;
@@ -142,7 +153,9 @@ function render(){
   for(const o of shown){
     const d=document.createElement('div');d.className='order';
     const h=document.createElement('div');h.className='ohead';
-    const t=document.createElement('strong');t.textContent=o.name+' · '+o.qty+' 🍕 · '+ils(o.total);
+    const t=document.createElement('strong');
+    if(o.slot){const st=document.createElement('span');st.className='slottag';st.textContent=o.slot;t.append(st)}
+    t.append(document.createTextNode(o.name+' · '+o.qty+' 🍕 · '+ils(o.total)));
     const tag=document.createElement('span');const cancelled=o.status!=='CONFIRMED',paid=o.paymentStatus==='PAID';
     tag.className='tag '+(cancelled?'cancel':paid?'paid':'unpaid');tag.textContent=cancelled?'Cancelled':paid?'Paid · '+(methodName[o.paymentMethod]||o.paymentMethod):'Unpaid';
     h.append(t,tag);
@@ -165,7 +178,7 @@ function render(){
 }
 function exportCsv(){
   if(!data)return;const cell=v=>{let s=String(v??'');if(/^[\s]*[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
-  const cols=['orderId','name','phone','qty','total','status','paymentStatus','paymentMethod','paidAt','createdAt'];
+  const cols=['slot','orderId','name','phone','qty','total','status','paymentStatus','paymentMethod','paidAt','createdAt'];
   const csv=[cols.join(','),...Object.values(data.orders||{}).map(o=>cols.map(k=>cell(o[k])).join(','))].join('\r\n');
   const u=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download='rheas-orders-'+new Date().toISOString().slice(0,10)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);
 }
@@ -178,12 +191,15 @@ $('export').onclick=exportCsv;
 // New night form
 const times=[];for(let m=11*60;m<=23*60;m+=15)times.push(String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'));
 for(const t of times){$('from').add(new Option(t,t));$('until').add(new Option(t,t))}$('from').value='18:00';$('until').value='20:00';
+for(let n=1;n<=10;n++)$('slotCap').add(new Option(n+' pizza'+(n===1?'':'s'),n));$('slotCap').value='4';
+const toMin=t=>+t.slice(0,2)*60+ +t.slice(3);
+const slotSummary=()=>{const n=Math.floor((toMin($('until').value)-toMin($('from').value))/15),c=+$('slotCap').value;return n>0?n+' pickup times, every 15 min · up to '+c+' per time ('+Math.min(20,n*c)+' max total)':''};
 const today=new Date();const thu=new Date(today);thu.setDate(today.getDate()+((4-today.getDay()+7)%7||7));
 $('day').value=thu.toLocaleDateString('en-CA');$('day').min=today.toLocaleDateString('en-CA');
 const nightText=()=>$('day').value?new Date($('day').value+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})+' · '+$('from').value+'–'+$('until').value:'';
 const pickupText=()=>$('pickupChoice').value==='custom'?$('pickupText').value.trim():$('pickupChoice').value;
-function preview(){const c=$('pickupChoice').value==='custom';$('pickupText').hidden=!c;$('pickupText').required=c;$('pv').textContent=nightText()||'Pick a date';$('pvPickup').textContent=pickupText();$('create').textContent=$('openNow').checked?'Start night & open orders':'Start night (closed)'}
-for(const id of ['day','from','until','pickupChoice','pickupText','openNow'])$(id).addEventListener('input',preview);preview();
+function preview(){const c=$('pickupChoice').value==='custom';$('pickupText').hidden=!c;$('pickupText').required=c;$('pv').textContent=nightText()||'Pick a date';$('pvPickup').textContent=pickupText();$('pvSlots').textContent=slotSummary();$('create').textContent=$('openNow').checked?'Start night & open orders':'Start night (closed)'}
+for(const id of ['day','from','until','slotCap','pickupChoice','pickupText','openNow'])$(id).addEventListener('input',preview);preview();
 $('new').onsubmit=async e=>{
   e.preventDefault();
   if($('until').value<=$('from').value){say('The end time has to be after the start time.');return}
@@ -192,7 +208,7 @@ $('new').onsubmit=async e=>{
   if(!confirm('Start “'+nightText()+'”?'+(had?'\n\nThe current night’s '+had+' order(s) will be deleted. A CSV copy downloads first.':'')))return;
   if(had)exportCsv();
   if(data?.status.open&&!await api('set-open',{open:false}))return;
-  if(!await api('new-batch',{night:nightText(),pickup:pickupText(),confirm:true}))return;
+  if(!await api('new-batch',{night:nightText(),pickup:pickupText(),start:$('from').value,end:$('until').value,slotCap:+$('slotCap').value,confirm:true}))return;
   if($('openNow').checked&&!await api('set-open',{open:true}))return;
   filter='all';$('newBox').open=false;render();say('New night started'+($('openNow').checked?' and orders are open.':'.'),true);
 };
