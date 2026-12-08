@@ -177,7 +177,6 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 0}
         <div class="field"><label for="spTime">Time</label><select id="spTime"></select></div>
       </div>
       <div class="field"><label for="spQty">How many pizzas?</label><input id="spQty" type="number" inputmode="numeric" min="1" max="200" value="10"></div>
-      <div class="field"><label for="spMsg">Your request</label><textarea id="spMsg" maxlength="1000" placeholder="e.g. Birthday party, 6 Margherita + 4 without basil, can you deliver?"></textarea></div>
       <div class="field"><label for="spName">Your name</label><input id="spName" autocomplete="name" maxlength="80" placeholder="e.g. Dana Cohen"></div>
       <div class="field"><label for="spPhone">Phone (WhatsApp)</label><input id="spPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" placeholder="050-123-4567"></div>
       <div id="spError" class="alert" role="alert" hidden></div>
@@ -339,7 +338,7 @@ setInterval(()=>{if(!done)refresh()},15000);
   $('spOpen').onclick=()=>{$('spIntro').hidden=true;$('spForm').hidden=false;if(!$('spName').value)$('spName').value=$('name').value;if(!$('spPhone').value)$('spPhone').value=$('phone').value;$('spDate').focus()};
   $('spForm').onsubmit=async e=>{
     e.preventDefault();if(spBusy)return;spErr('');
-    const v={type:'special',date:$('spDate').value,time:$('spTime').value,qty:parseInt($('spQty').value,10),message:$('spMsg').value.trim(),name:$('spName').value.trim(),phone:$('spPhone').value.trim()};
+    const v={type:'special',date:$('spDate').value,time:$('spTime').value,qty:parseInt($('spQty').value,10),name:$('spName').value.trim(),phone:$('spPhone').value.trim()};
     if(!v.date){spErr('Please pick a date.');return}
     if(!(v.qty>=1&&v.qty<=200)){spErr('How many pizzas? (1 to 200)');$('spQty').focus();return}
     if(!v.name){spErr('Please add your name.');$('spName').focus();return}
@@ -353,14 +352,14 @@ setInterval(()=>{if(!done)refresh()},15000);
       const nice=new Date(v.date+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
       $('spDoneText').textContent=v.qty+' pizza'+(v.qty===1?'':'s')+' · '+nice+' at '+v.time+'. We’ll get back to you on WhatsApp soon.';
       if(r.ownerPhone){
-        const txt='Hi! Special pizza request ('+r.id+')\n'+v.qty+' pizzas · '+nice+' at '+v.time+(v.message?'\n'+v.message:'')+'\n— '+v.name+', '+v.phone;
+        const txt='Hi! Special pizza request ('+r.id+')\n'+v.qty+' pizzas · '+nice+' at '+v.time+'\n— '+v.name+', '+v.phone;
         $('spWa').href='https://wa.me/972'+r.ownerPhone.slice(1)+'?text='+encodeURIComponent(txt);$('spWa').hidden=false;
       }else $('spWa').hidden=true;
       spPending=null;$('spForm').hidden=true;$('spDone').hidden=false;$('specialCard').scrollIntoView({block:'start',behavior:'smooth'});
     }catch{spErr('We couldn’t send your request. Check your connection and try again.')}
     finally{spBusy=false;$('spSubmit').disabled=false;$('spSubmit').textContent='Send request'}
   };
-  $('spAgain').onclick=()=>{$('spDone').hidden=true;$('spForm').hidden=false;$('spMsg').value=''};
+  $('spAgain').onclick=()=>{$('spDone').hidden=true;$('spForm').hidden=false};
 })();
 </script>
 </body>
