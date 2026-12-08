@@ -67,7 +67,9 @@ function str(x,max){return typeof x==='string'?x.trim().slice(0,max):''}
 function paymentDetails(){
  const phone=(process.env.PAYMENT_PHONE||'').replace(/[-\s]/g,'');
  function valid(raw){try{const u=new URL(raw);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null}catch{return null}}
- return {phone:/^05\d{8}$/.test(phone)?phone:null,bitUrl:valid(process.env.BIT_PAYMENT_URL),payboxUrl:valid(process.env.PAYBOX_PAYMENT_URL)}
+ const account=(process.env.BANK_ACCOUNT||'').trim(), branch=(process.env.BANK_BRANCH||'').trim(), code=(process.env.BANK_CODE||'').trim(), holder=(process.env.BANK_ACCOUNT_HOLDER||'').trim(), name=(process.env.BANK_NAME||'').trim();
+ const bank=/^\d{1,12}$/.test(account)&&/^\d{3}$/.test(branch)&&/^\d{2}$/.test(code)&&holder&&name?{account,branch,code,holder,name}:null;
+ return {phone:/^05\d{8}$/.test(phone)?phone:null,bitUrl:valid(process.env.BIT_PAYMENT_URL),payboxUrl:valid(process.env.PAYBOX_PAYMENT_URL),bank}
 }
 function auth(req){const expected=process.env.ADMIN_PASSWORD;if(!expected||expected.length<16)return false;const supplied=req.headers.authorization||'';const a=Buffer.from(supplied),b=Buffer.from('Bearer '+expected);return a.length===b.length&&timingSafeEqual(a,b)}
 async function execute(action,payload){
@@ -95,7 +97,7 @@ module.exports=async function(req,res){
    if(p.action==='set-open'&&typeof p.open==='boolean')return res.status(200).json(await execute(p.action,{open:p.open}));
    if(p.action==='mark-paid'){
     const method=str(p.method,20);
-    if(!['BIT','PAYBOX','CASH'].includes(method)||p.confirm!==true)return res.status(400).json({ok:false,message:'Confirm receipt of the actual payment first.'});
+    if(!['BIT','PAYBOX','CASH','BANK'].includes(method)||p.confirm!==true)return res.status(400).json({ok:false,message:'Confirm receipt of the actual payment first.'});
     return res.status(200).json(await execute(p.action,{batch:str(p.batch,80),orderId:str(p.orderId,80),method,paidAt:new Date().toISOString()}));
    }
    if(p.action==='cancel')return res.status(200).json(await execute(p.action,{batch:str(p.batch,80),orderId:str(p.orderId,80)}));
