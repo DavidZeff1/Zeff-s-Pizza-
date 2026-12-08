@@ -153,7 +153,7 @@ function render(){
     d.append(h,m);
     if(!cancelled&&!paid){
       const act=document.createElement('div');act.className='oact';
-      const sel=document.createElement('select');sel.setAttribute('aria-label','Payment method');sel.add(new Option('Paid via…',''));for(const k of ['BIT','PAYBOX','BANK','CASH'])sel.add(new Option(methodName[k],k));
+      const sel=document.createElement('select');sel.setAttribute('aria-label','Payment method');sel.add(new Option('Paid via…',''));for(const k of ['BIT','PAYBOX','BANK'])sel.add(new Option(methodName[k],k));
       const ok=document.createElement('button');ok.className='btn';ok.textContent='Mark paid';
       ok.onclick=async()=>{if(!sel.value){sel.focus();say('Choose how they paid first.');return}if(confirm('Did you actually receive '+ils(o.total)+' from '+o.name+' via '+methodName[sel.value]+'?')&&await api('mark-paid',{orderId:o.orderId,batch:s.batch,method:sel.value,confirm:true}))say('Marked as paid.',true)};
       const x=document.createElement('button');x.className='btn ghost';x.textContent='Cancel';

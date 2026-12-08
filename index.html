@@ -196,7 +196,6 @@ function showDone(res){
   if(p.phone||p.bitUrl)methods.push(['Bit',()=>appPane('Bit',p.bitUrl,'#163c68')]);
   if(p.phone||p.payboxUrl)methods.push(['PayBox',()=>appPane('PayBox',p.payboxUrl,'#145cc5')]);
   if(p.bank)methods.push(['Bank',bankPane]);
-  methods.push(['Cash',()=>{const f=document.createDocumentFragment();const t=document.createElement('p');t.className='desc';t.style.margin='0';t.textContent='Bring '+ils(amount)+' in cash when you pick up your pizza.';f.append(t);return f}]);
   function appPane(name,url,color){
     const f=document.createDocumentFragment();
     f.append(stepsList(url?['Tap the button below to open '+name+'.','Pay '+ils(amount)+'.','Write '+ref+' in the note.']:['Open the '+name+' app.','Send '+ils(amount)+' to the number below.','Write '+ref+' in the note.']));

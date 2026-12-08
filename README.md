@@ -1,6 +1,6 @@
 # Rhea's Pizza 🍕
 
-A mobile-first, one-page Margherita preorder site with the original Rhea's Pizza logo. ₪25 per pizza, manual Bit, PayBox or cash payments, and **20 pizzas maximum per pizza night across all customers**.
+A mobile-first, one-page Margherita preorder site with the original Rhea's Pizza logo. ₪25 per pizza, manual Bit, PayBox or bank transfer payments, and **20 pizzas maximum per pizza night across all customers**.
 
 ## Deploy on Vercel
 
@@ -22,7 +22,7 @@ Vercel Hobby is restricted to personal, non-commercial projects; use an appropri
 1. Visit `/admin.html` and sign in using ADMIN_PASSWORD.
 2. Create a new pizza night with the date/time and a public pickup note. Avoid publishing private home-address details unless intended.
 3. Click **Open orders**. Customers can now reserve up to the available quantity.
-4. See orders and contact numbers on the admin page; click Refresh to see new reservations. Customers receive an on-screen confirmation number. Customers can transfer via Bit or PayBox after reserving, or pay cash at pickup. Check actual receipt in your app, then use Mark paid in the admin dashboard. No automatic verification or messaging.
+4. See orders and contact numbers on the admin page; click Refresh to see new reservations. Customers receive an on-screen confirmation number. Customers can transfer via Bit or PayBox after reserving. Check actual receipt in your app, then use Mark paid in the admin dashboard. No automatic verification or messaging.
 5. Cancel an unpaid reservation to restore its quantity, after checking for incoming or late transfers. Paid cancellations are blocked; refunds require separate handling. Close orders manually when needed.
 6. Download the CSV before creating a new night. Creating a new night **permanently replaces the previous night's records** and starts closed with 20 pizzas. Keep exported files private and delete customer details when no longer necessary.
 
@@ -60,7 +60,7 @@ In Vercel Production environment variables add:
 
 Redeploy after adding these variables. Without actual payment links, the buttons lead to the official app websites and customers can copy the phone number and amount into the app. A phone number alone cannot be converted to a verified recipient-specific URL. Do not use unverified links. Verify both app accounts receive funds at the configured number and confirm your account permits commercial use.
 
-After reserving, customers see the exact amount and a unique order number to add in the transfer note. Check incoming transfers before selecting Mark paid: Bit, PayBox or cash in admin. Reservations hold stock regardless of payment; there is no automatic expiration. Check for late payments before canceling or resetting a night. Record refunds separately and reconcile orders before starting a new night. Issue required receipts. This setup does not require Grow API credentials. No live transfer or browser integration test has been performed.
+After reserving, customers see the exact amount and a unique order number to add in the transfer note. Check incoming transfers before selecting Mark paid: Bit, PayBox or bank transfer in admin. Reservations hold stock regardless of payment; there is no automatic expiration. Check for late payments before canceling or resetting a night. Record refunds separately and reconcile orders before starting a new night. Issue required receipts. This setup does not require Grow API credentials. No live transfer or browser integration test has been performed.
 
 ## Bank transfer (manual)
 
