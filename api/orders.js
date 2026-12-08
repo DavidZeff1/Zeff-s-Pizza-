@@ -1,4 +1,5 @@
-const {randomUUID,timingSafeEqual}=require('node:crypto');
+const {randomUUID,randomInt,timingSafeEqual}=require('node:crypto');
+const codes=n=>Array.from({length:n},()=>randomInt(100,1000));
 const MAX_CAPACITY=200,PRICE=25;
 const LUA=`
 local key=KEYS[1]
@@ -63,9 +64,12 @@ if action=='order' then
     if p.qty>x.left then return fail('That time just filled up. Please pick another time.') end
     slot=x.time;slotUntil=x['until']
   end
-  local count=0
-  for _ in pairs(s.orders) do count=count+1 end
-  local orderId='#'..(count+1)
+  local used={}
+  for _,o in pairs(s.orders) do used[o.orderId]=true end
+  local orderId=nil
+  for _,c in ipairs(p.codes or {}) do local id='#'..c if not used[id] then orderId=id break end end
+  if not orderId then for n=100,999 do local id='#'..n if not used[id] then orderId=id break end end end
+  if not orderId then return fail('Orders are full for this night.') end
   s.orders[p.requestId]={name=p.name,phone=p.phone,qty=p.qty,total=p.qty*25,status='CONFIRMED',paymentStatus='UNPAID',orderId=orderId,createdAt=p.createdAt,slot=slot,slotUntil=slotUntil,note=p.note}
   save()
   return result({ok=true,orderId=orderId,qty=p.qty,total=p.qty*25,slot=slot,slotUntil=slotUntil,status=status()})
@@ -153,14 +157,15 @@ async function specialRequest(p,res){
  const existing=await redis('HGET',REQ_KEY,requestId);
  if(existing){const e=JSON.parse(existing);return res.status(200).json({ok:true,id:e.id,ownerPhone:paymentDetails().phone})}
  if(Number(await redis('HLEN',REQ_KEY))>=300)return res.status(200).json({ok:false,message:'We can’t take more requests online right now. Please message us on WhatsApp.'});
- reqObj.id='R'+await redis('INCR',REQ_KEY+':seq');
+ for(const c of codes(20)){if(Number(await redis('SADD',REQ_KEY+':ids','R'+c))===1){reqObj.id='R'+c;break}}
+ if(!reqObj.id)return res.status(200).json({ok:false,message:'Please try again.'});
  await redis('HSETNX',REQ_KEY,requestId,JSON.stringify(reqObj));
  return res.status(200).json({ok:true,id:reqObj.id,ownerPhone:paymentDetails().phone});
 }
 async function updateRequest(p,res){
  const requestId=str(p.requestId,80);const raw=await redis('HGET',REQ_KEY,requestId);
  if(!raw)return res.status(404).json({ok:false,message:'Request not found.'});
- if(p.action==='request-delete')await redis('HDEL',REQ_KEY,requestId);
+ if(p.action==='request-delete'){await redis('HDEL',REQ_KEY,requestId);await redis('SREM',REQ_KEY+':ids',JSON.parse(raw).id)}
  else{const status=str(p.status,20);if(!REQ_STATUSES.includes(status))return res.status(400).json({ok:false,message:'Invalid status'});const r=JSON.parse(raw);r.status=status;await redis('HSET',REQ_KEY,requestId,JSON.stringify(r))}
  const data=await execute('admin-list',{});data.requests=await listRequests();return res.status(200).json(data);
 }
@@ -201,7 +206,7 @@ module.exports=async function(req,res){
   const note=str(p.note,300)||undefined;
   const name=str(p.name,80),phone=str(p.phone,30),batch=str(p.batch,80),requestId=str(p.requestId,80),qty=p.qty,slot=str(p.slot,5);
   if(!name||!/^[+\d\s().-]+$/.test(phone)||phone.replace(/\D/g,'').length<7||phone.replace(/\D/g,'').length>15||!/^[0-9a-f-]{36}$/i.test(requestId)||!batch||!Number.isInteger(qty)||qty<1||qty>MAX_CAPACITY)return res.status(200).json({ok:false,message:'Please enter valid order details.'});
-  const order=await execute('order',{name,phone,batch,requestId,qty,slot,note,createdAt:new Date().toISOString()});
+  const order=await execute('order',{name,phone,batch,requestId,qty,slot,note,codes:codes(40),createdAt:new Date().toISOString()});
   if(order.ok)order.payment=paymentDetails();
   return res.status(200).json(order);
  }catch{return res.status(503).json({ok:false,message:'Ordering service unavailable. Please retry.'})}
